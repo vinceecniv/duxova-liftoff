@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 
 // The liftoff: a rocket that rises out of the clouds, with confetti for who made it. Everything follows from the time.
 Item {
@@ -44,15 +45,31 @@ Item {
         }
     }
 
-    // Stars that pass by: it keeps going up, also when the rocket stays in the picture.
+    // Stars that pass by: it keeps going up, also when the rocket stays in the picture. Near ones are larger and faster.
     Repeater {
-        model: root.rocket ? 26 : 0
-        Rectangle {
+        model: root.rocket ? 46 : 0
+        Shape {
+            id: star
             required property int index
-            readonly property real speed: 40 + index % 4 * 34
-            width: 3 + index % 3; height: width + root.risen * (8 + index % 4 * 9); radius: width / 2
-            x: (index * 0.618 % 1) * root.width; y: (index * 0.377 * root.height + root.time * speed) % (root.height + 40) - 20
-            color: Qt.alpha(Look.heroInk, 0.16)
+            function some(n: int): real { const v = Math.sin(index * 91.7 + n * 269.5) * 43758.5; return v - Math.floor(v) }
+            readonly property real near: Math.pow(some(1), 2.2)   // most are small
+            readonly property real pace: 0.7 + 1.9 * some(2)
+            readonly property real shift: 40 * some(3)
+            readonly property real way: some(4) * (root.height + 60) + root.time * (12 + 30 * near + 26 * some(6))
+            readonly property int round: Math.floor(way / (root.height + 60))
+            // Two rhythms that never fit together, so no star repeats itself and no two do the same.
+            readonly property real glow: { const s = 0.5 + 0.3 * Math.sin(root.time * pace + shift) + 0.2 * Math.sin(root.time * pace * 2.73 + shift * 1.9); return s * s }
+            width: 20; height: 20
+            x: some(7 + round) * root.width - 10;  // another place each time, so no group comes back
+            y: way % (root.height + 60) - 40
+            scale: (0.28 + 0.92 * near) * (0.75 + 0.35 * glow)
+            rotation: 12 * Math.sin(root.time * 0.3 + shift)
+            opacity: 0.12 + 0.78 * glow
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeWidth: -1; fillColor: Look.dark ? "#f3eaff" : Look.primary
+                PathSvg { path: "M10 0Q11.3 8.7 20 10Q11.3 11.3 10 20Q8.7 11.3 0 10Q8.7 8.7 10 0Z" }
+            }
         }
     }
     Bank { color: Look.dark ? "#6a53a6" : "#dccbfa"; low: -34; way: -1; seed: 3 }

@@ -10,17 +10,24 @@ Rectangle {
     readonly property bool done: now === "done"
     readonly property bool failed: now === "failed"
     readonly property bool measured: part >= 0
+    property real since: 0  // when 100 appeared
+    onPartChanged: since = part >= 1 ? Date.now() : 0
     function follow() { now = L.state; part = L.part }
     Connections {
         target: L
         function onStateChanged() {
             const further = ["writing", "verifying", "done"].includes(L.state)
             if (full.running && further) return
-            if (further && L.state !== root.now && root.part > 0.9 && ["downloading", "writing", "verifying"].includes(root.now)) { root.part = 1; full.start(); return }
+            if (further && L.state !== root.now && root.part > 0.9 && ["downloading", "writing", "verifying"].includes(root.now)) {
+                root.part = 1
+                full.interval = Math.max(1, 800 - (Date.now() - root.since))  // the last work on the drive counts too
+                full.start()
+                return
+            }
             full.stop(); root.follow()
         }
     }
-    Timer { id: full; interval: 900; onTriggered: root.follow() }
+    Timer { id: full; onTriggered: root.follow() }
     readonly property string key: L.facts.boot_key ?? ""
     Sky { anchors.fill: parent }
 
