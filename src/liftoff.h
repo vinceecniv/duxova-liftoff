@@ -40,6 +40,7 @@ class Liftoff : public QObject
     Q_PROPERTY(bool metered MEMBER m_metered NOTIFY changed)          // this connection costs money or has a limit
     Q_PROPERTY(QString state MEMBER m_state NOTIFY stateChanged)      // home, preparing, downloading, writing, verifying, done, failed
     Q_PROPERTY(QVariantList bootKeys READ bootKeys CONSTANT)
+    Q_PROPERTY(QString code MEMBER m_code NOTIFY stateChanged)        // opens the answers on the drive that is made
     Q_PROPERTY(bool canStart MEMBER m_canStart CONSTANT)              // from the drive, once, without a key
     Q_PROPERTY(QString starting MEMBER m_starting NOTIFY changed)     // "", busy or failed
     Q_PROPERTY(QString driveName MEMBER m_driveName NOTIFY stateChanged)  // of the drive that is made; it is gone from the list once it is ejected
@@ -115,7 +116,7 @@ private:
     QVariantList m_drives, m_images;
     QString m_drive, m_image, m_state = "home", m_problem, m_result, m_password, m_passphrase, m_target;
     QVariantMap m_releases;
-    QString m_driveName, m_made, m_starting;
+    QString m_driveName, m_made, m_starting, m_code;
     double m_part = -1, m_fetched = -1, m_speed = 0;
     int m_minutes = -1;
     QElapsedTimer m_measured;

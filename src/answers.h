@@ -12,6 +12,10 @@ struct Place { quint64 offset, size; };
 std::optional<Place> place(const QString &image);
 // What is written there: as large as the place, so nothing of earlier answers stays behind. Only zeros without answers.
 QByteArray pack(const QJsonObject &answers, quint64 size);
+// A code to open encrypted answers, easy to copy by hand: eight letters and digits that do not look alike.
+QString newCode();
+// The same answers, encrypted with that code; only language and keyboard stay readable, to ask for it. Empty when it failed.
+QJsonObject seal(const QJsonObject &answers, const QString &code);
 // Empty when it worked, otherwise what went wrong.
 QString put(const QString &image, const QJsonObject &answers);
 // SHA-512 crypt ($6$), as in /etc/shadow.

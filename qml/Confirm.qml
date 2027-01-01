@@ -23,9 +23,9 @@ C.Popup {
         Words { width: parent.width; color: Look.soft; text: root.drive ? T.t("erase_more", [L.sizeText(root.drive.size), ...root.drive.labels].join(", ")) : "" }
         Row {
             width: parent.width; spacing: 12
-            visible: !L.plain && !L.off.includes("wifi") && (L.answers.wifi ?? []).some(n => n.take && n.security !== "open")
-            Symbol { icon: "key"; font.pixelSize: 20 }
-            Words { width: parent.width - 32; font.pixelSize: 14; color: Look.soft; text: T.t("wifi_on_stick") }
+            visible: !L.plain
+            Symbol { icon: "lock"; font.pixelSize: 20 }
+            Words { width: parent.width - 32; font.pixelSize: 14; color: Look.soft; text: T.t("sealed") }
         }
         Row {
             anchors.right: parent.right; spacing: 8; topPadding: 8

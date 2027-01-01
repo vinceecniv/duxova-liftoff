@@ -206,7 +206,7 @@ bool Liftoff::goodAccountName(const QString &name) const
 QJsonObject Liftoff::build(bool image) const
 {
     const auto takes = [this](const char *key) { return !m_off.contains(key); };
-    QJsonObject out{{"duxova_answers", 1}}, system = m_answers["system"].toObject(), user = m_answers["user"].toObject(), settings = m_answers["settings"].toObject();
+    QJsonObject out{{"duxova_answers", 1}, {"made_with", "liftoff"}}, system = m_answers["system"].toObject(), user = m_answers["user"].toObject(), settings = m_answers["settings"].toObject();
     if (!takes("language")) { system.remove("language"); system.remove("time_zone"); for (const char *key : {"clock", "temperature", "first_day_of_week"}) settings.remove(key); }
     if (!takes("keyboard")) system.remove("keyboard");
     if (!takes("hostname")) system.remove("hostname");
@@ -221,7 +221,7 @@ QJsonObject Liftoff::build(bool image) const
     if (takes("wallpaper"))
         if (const QString data = Answers::picture(m_files["wallpaper"].toString(), 3840, 8 << 20, false); !data.isEmpty())
             desktop["wallpaper"] = data;
-    // A stick asks the passphrase itself: everyone who holds it can read it.
+    // On a stick the installation asks for the passphrase.
     if (image && disk["encrypt"].toBool() && !m_passphrase.isEmpty())
         disk["passphrase"] = m_passphrase;
     const auto add = [&out](const char *key, const QJsonObject &value) { if (!value.isEmpty()) out[key] = value; };
@@ -512,7 +512,11 @@ void Liftoff::writeDrive(const QString &image)
 {
     const auto place = Answers::place(image);
     // Without answers the place is written too, but empty: an ISO that somebody filled before stays a plain one.
-    const QByteArray data = Answers::pack(m_plain ? QJsonObject() : build(false), place->size);
+    m_code = m_plain ? QString() : Answers::newCode();
+    const QJsonObject answers = m_plain ? QJsonObject() : Answers::seal(build(false), m_code);
+    if (!m_plain && answers.isEmpty())
+        return fail("save");
+    const QByteArray data = Answers::pack(answers, place->size);
     m_tail = std::make_unique<QTemporaryFile>();  // only this user can read it
     if (data.isEmpty() || !m_tail->open() || m_tail->write(data) != data.size() || !m_tail->flush())
         return fail("save");
@@ -640,6 +644,8 @@ void Liftoff::startFromDrive()
     connect(process, &QProcess::finished, this, [ended](int code, QProcess::ExitStatus status) { ended(status == QProcess::NormalExit ? code : 1); });
     connect(process, &QProcess::errorOccurred, this, [ended](QProcess::ProcessError error) { if (error == QProcess::FailedToStart) ended(1); });
     process->start("pkexec", {starter(), m_made});
+    process->write(m_code.toLatin1() + "\n");  // not as an argument: everybody can see those
+    process->closeWriteChannel();
 }
 
 void Liftoff::restart()

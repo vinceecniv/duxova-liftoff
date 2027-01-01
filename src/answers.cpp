@@ -7,6 +7,8 @@
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QtEndian>
+#include <memory>
+#include <openssl/evp.h>
 
 static const QByteArray magic = "DUXOVA-ANSWERS\n";
 // 3b2f7c64-9a1e-4d0b-8c55-d0c0a7a45001; a partition table has the first three parts backwards
@@ -46,6 +48,51 @@ QByteArray Answers::pack(const QJsonObject &answers, quint64 size)
     if (quint64(data.size()) > size)
         return {};
     return data.append(qsizetype(size) - data.size(), '\0');
+}
+
+QString Answers::newCode()
+{
+    static const char letters[] = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+    QString code;
+    while (code.size() < 8)
+        code += QLatin1Char(letters[QRandomGenerator::system()->bounded(int(sizeof letters) - 1)]);
+    return code;
+}
+
+static QByteArray random(int count)
+{
+    QByteArray out;
+    while (out.size() < count)
+        out += char(QRandomGenerator::system()->bounded(256));
+    return out;
+}
+
+// docs/answers.md of Duxova: scrypt makes the key slow to guess, AES-256-GCM encrypts and notices any change.
+QJsonObject Answers::seal(const QJsonObject &answers, const QString &code)
+{
+    const QByteArray salt = random(16), nonce = random(12), about = "duxova-answers-1", secret = code.toLatin1();
+    const QByteArray plain = QJsonDocument(answers).toJson(QJsonDocument::Compact);
+    const auto bytes = [](const QByteArray &data) { return reinterpret_cast<const unsigned char *>(data.constData()); };
+    QByteArray key(32, '\0'), data(plain.size(), '\0'), tag(16, '\0');
+    auto *out = reinterpret_cast<unsigned char *>(data.data());
+    const std::unique_ptr<EVP_CIPHER_CTX, decltype(&EVP_CIPHER_CTX_free)> context(EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free);
+    int size = 0, rest = 0;
+    if (code.size() != 8 || !context
+        || EVP_PBE_scrypt(secret.constData(), size_t(secret.size()), bytes(salt), size_t(salt.size()), 1 << 17, 8, 1, 1 << 28, reinterpret_cast<unsigned char *>(key.data()), 32) != 1
+        || EVP_EncryptInit_ex(context.get(), EVP_aes_256_gcm(), nullptr, bytes(key), bytes(nonce)) != 1  // a nonce of 12 is its own size
+        || EVP_EncryptUpdate(context.get(), nullptr, &size, bytes(about), int(about.size())) != 1
+        || EVP_EncryptUpdate(context.get(), out, &size, bytes(plain), int(plain.size())) != 1
+        || EVP_EncryptFinal_ex(context.get(), out + size, &rest) != 1 || size + rest != plain.size()
+        || EVP_CIPHER_CTX_ctrl(context.get(), EVP_CTRL_GCM_GET_TAG, 16, tag.data()) != 1)
+        return {};
+    const auto text = [](const QByteArray &value) { return QString::fromLatin1(value.toBase64()); };
+    QJsonObject open{{"duxova_answers", 1}, {"sealed", QJsonObject{{"how", "scrypt-17-8-1 aes-256-gcm"}, {"salt", text(salt)}, {"nonce", text(nonce)}, {"data", text(data + tag)}}}}, system;
+    for (const char *name : {"language", "keyboard"})
+        if (const QJsonValue value = answers["system"][name]; !value.isUndefined())
+            system[name] = value;
+    if (!system.isEmpty())
+        open["system"] = system;
+    return open;
 }
 
 QString Answers::put(const QString &image, const QJsonObject &answers)

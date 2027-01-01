@@ -1,6 +1,7 @@
 #!/bin/bash
 # Let the firmware start once from a drive that Liftoff made; after that everything is as before. Runs as root.
-# Usage: start-from-drive /dev/sdX. The installer of Duxova removes the entry, and so does the next run of this.
+# Usage: start-from-drive /dev/sdX, with the code of its answers on stdin, or an empty line. The firmware keeps the code for
+# the installer of Duxova, which removes it and the entry; so does the next run of this.
 set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
 label="Duxova Liftoff" drive=${1:-}
@@ -8,9 +9,16 @@ fail() { echo "$*" >&2; exit 1; }
 [ $# = 1 ] && [[ $drive =~ ^/dev/(sd[a-z]+|mmcblk[0-9]+|nvme[0-9]+n[0-9]+)$ ]] && [ -b "$drive" ] || fail "not a drive"
 [ -d /sys/firmware/efi/efivars ] || fail "no UEFI"
 lsblk -dnPo TRAN,RM,HOTPLUG "$drive" | grep -qE 'TRAN="usb"|="1"' || fail "not a removable drive"  # not every stick says all three
-parts=$(lsblk -nro PARTN,PARTTYPE "$drive")
-grep -q ' 3b2f7c64-9a1e-4d0b-8c55-d0c0a7a45001$' <<< "$parts" || fail "no Duxova on this drive"
-part=$(awk '$2 == "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" { print $1; exit }' <<< "$parts"); [ -n "$part" ] || fail "nothing to start from"
+# From the drive itself: after writing over an older stick that is mounted, the kernel still knows the old partitions.
+parts=$(sfdisk -d "$drive" 2> /dev/null | tr '[:lower:]' '[:upper:]') || fail "no Duxova on this drive"
+grep -q 'TYPE=3B2F7C64-9A1E-4D0B-8C55-D0C0A7A45001' <<< "$parts" || fail "no Duxova on this drive"
+part=$(sed -nE 's|^/DEV/[^ ]*[^0-9 ]([0-9]+) :.*TYPE=C12A7328-F81F-11D2-BA4B-00A0C93EC93B.*|\1|p' <<< "$parts" | head -1); [ -n "$part" ] || fail "nothing to start from"
+code=""; read -r -t 5 code || :
+note=/sys/firmware/efi/efivars/DuxovaLiftoffCode-3b2f7c64-9a1e-4d0b-8c55-d0c0a7a45001
+if [ -e "$note" ]; then chattr -i "$note"; rm -f "$note"; fi
+if [[ $code =~ ^[2-9A-HJKMNP-Z]{8}$ ]]; then
+  printf '\x07\0\0\0%s' "$code" > "$note" || echo "the firmware does not keep the code" >&2  # then Duxova asks for it
+fi
 entries() { efibootmgr | sed -n "s/^Boot\([0-9A-Fa-f]\{4\}\)\*\? $label\b.*/\1/p"; }
 clean() { for n in $(entries); do efibootmgr -q -b "$n" -B || :; done; }
 clean

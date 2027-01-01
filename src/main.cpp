@@ -37,6 +37,7 @@ int main(int argc, char *argv[])
                     liftoff.setProperty("fetched", value.toDouble());
                 } else {
                     liftoff.setProperty("driveName", "SanDisk Ultra Fit");
+                    liftoff.setProperty("code", "K7PM4XQD");
                     liftoff.setProperty("state", name);
                     if (name == "writing") {
                         liftoff.setProperty("speed", 41.3e6);

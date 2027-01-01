@@ -91,6 +91,29 @@ private slots:
         QVERIFY(after.mid(place->offset).startsWith("DUXOVA-ANSWERS\n{\"duxova_answers\":1}\0"));
         QCOMPARE(after.mid(place->offset + place->size), before.mid(place->offset + place->size));
     }
+    void seals()
+    {
+        const QJsonObject answers{{"duxova_answers", 1}, {"system", QJsonObject{{"language", "nl_NL"}, {"hostname", "pc-thuis"}}},
+            {"wifi", QJsonArray{QJsonObject{{"name", QString::fromUtf8("Café")}, {"password", "correct horse"}}}}, {"desktop", QJsonObject{{"wallpaper", QString(3 << 20, 'x')}}}};
+        const QString code = Answers::newCode();
+        QVERIFY(code != Answers::newCode());
+        const QJsonObject sealed = Answers::seal(answers, code);
+        QCOMPARE(sealed["system"].toObject(), (QJsonObject{{"language", "nl_NL"}}));
+        QVERIFY(!sealed.contains("wifi"));
+        QFile f(dir.filePath("sealed"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(Answers::pack(sealed, 16 << 20));
+        f.close();
+        for (const QString &tried : {code, QString("22222222")}) {
+            QProcess python;
+            python.start("python3", {QFINDTESTDATA("open.py"), f.fileName(), tried});
+            QVERIFY(python.waitForFinished());
+            QCOMPARE(python.exitCode() == 0, tried == code);
+            if (tried == code)
+                QCOMPARE(QJsonDocument::fromJson(python.readAllStandardOutput()).object(), answers);
+        }
+        QVERIFY(Answers::seal(answers, "short").isEmpty());
+    }
     void edid()
     {
         QByteArray e(128, '\0');
@@ -146,7 +169,7 @@ private slots:
         for (const char *key : {"language", "account", "theme", "hostname", "wifi", "screens"})
             l.take(key, false);
         l.set("disk", {});
-        QCOMPARE(l.build(false), (QJsonObject{{"duxova_answers", 1}}));
+        QCOMPARE(l.build(false), (QJsonObject{{"duxova_answers", 1}, {"made_with", "liftoff"}}));
     }
     void picture()
     {
@@ -185,6 +208,9 @@ private slots:
         l.start();
         QTRY_COMPARE(l.property("state").toString(), "done");
         QVERIFY(bytes(dir.filePath("tail")).startsWith("DUXOVA-ANSWERS\n"));
+        const QString code = l.property("code").toString();
+        QVERIFY(QRegularExpression("^[2-9A-HJKMNP-Z]{8}$").match(code).hasMatch());
+        QVERIFY(bytes(dir.filePath("tail")).contains("\"sealed\""));
         const QByteArrayList said = bytes(dir.filePath("said")).trimmed().split(' ');
         QCOMPARE(said[2], QByteArray("/dev/sdz"));
         QCOMPARE(said.last(), QByteArray::number(2048 * 512));
@@ -210,9 +236,10 @@ private slots:
             QTRY_COMPARE(l.property("starting").toString(), state);
             QVERIFY(!QFile::exists(restarted));
         }
-        program("pkexec", "case \"$1 $2\" in */start-from-drive\\ /dev/*) exit 0 ;; esac; exit 1");
+        program("pkexec", "case \"$1 $2\" in */start-from-drive\\ /dev/*) read -r code; echo \"$code\" > " + dir.filePath("code").toUtf8() + "; exit 0 ;; esac; exit 1");
         l.startFromDrive();
         QTRY_COMPARE(bytes(restarted), QByteArray("reboot\n"));
+        QCOMPARE(bytes(dir.filePath("code")).trimmed(), code.toLatin1());
         qputenv("PATH", path);
         l.setProperty("plain", true);
         l.start();

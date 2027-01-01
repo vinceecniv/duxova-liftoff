@@ -4,7 +4,8 @@ Prepares a computer for its liftoff to [Duxova](https://github.com/vinceecniv/Du
 now, and makes a USB drive with Duxova that already knows your language, keyboard, Wi-Fi, wallpaper, photo, screens and
 energy settings. You choose what comes along. It also makes an ISO with your choices for a virtual machine.
 
-Nothing of this leaves your computer: the choices go only to your drive, and the installer removes them from it afterwards.
+Nothing of this leaves your computer: the choices go only to your drive. They are encrypted there, with a code that only you
+get to see (scrypt and AES-256-GCM). An ISO for a virtual machine is not encrypted, because it installs without questions.
 
 State on 1 January 2027: works on Linux, not released. Windows comes next, macOS later.
 

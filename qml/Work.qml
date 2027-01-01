@@ -55,16 +55,17 @@ Rectangle {
         readonly property real side: Math.max(28, (root.width - 940) * 0.3)
         anchors.verticalCenter: parent.verticalCenter
         x: root.done ? root.width - width - side : (root.width - width) / 2  // room for the rocket
-        width: root.done ? 560 : 600; height: over.height + 64
+        width: root.done ? 560 : 600; height: over.height + 56
+        transformOrigin: Item.Right
         radius: 36
         color: Look.surface
         visible: root.done || root.failed
-        scale: visible ? 1 : 0.94
+        scale: Math.min(1, (root.height - 24) / height) * (visible ? 1 : 0.94)  // long languages in a low window
         Behavior on scale { NumberAnimation { duration: Look.calm; easing.type: Easing.OutBack } }
         Column {
             id: over
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 32 }
-            spacing: 16
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 28 }
+            spacing: 14
             Blob {
                 visible: root.failed
                 width: 72; waves: 9; color: Look.error
@@ -73,7 +74,7 @@ Rectangle {
             Words { width: parent.width; weight: 700; font.pixelSize: 32; text: T.t(root.failed ? "failed" : L.result ? "done_iso" : "done") }
             Words { width: parent.width; color: Look.soft; font.pixelSize: 16; visible: root.failed || L.result; text: root.failed ? T.t("error_" + L.problem) : T.t(L.plain ? "done_iso_plain" : "done_iso_more", L.result) }
             Column {
-                width: parent.width; spacing: 14
+                width: parent.width; spacing: 11
                 visible: root.done && !L.result
                 Repeater {
                     model: [T.t("next_1"), root.key ? T.t("next_2", root.key) : T.t("next_2_other"), T.t("next_3")]
@@ -103,6 +104,24 @@ Rectangle {
                                 }
                             }
                         }
+                    }
+                }
+                // The code is only for who does not use the button, but without it the choices are gone.
+                Rectangle {
+                    width: parent.width; height: Math.max(codeText.height, 44) + 24; radius: 18; color: Look.tint
+                    visible: L.code
+                    Column {
+                        id: codeText
+                        anchors { left: parent.left; leftMargin: 16; right: digits.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                        spacing: 2
+                        Words { width: parent.width; text: T.t("code_title"); weight: 650; color: Look.tintInk }
+                        Words { width: parent.width; text: T.t(L.canStart ? "code_button" : "code_always"); font.pixelSize: 13; color: Look.tintInk }
+                    }
+                    Rectangle {
+                        id: digits
+                        anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                        width: letters.implicitWidth + 28; height: 44; radius: 14; color: Look.surface
+                        Words { id: letters; anchors.centerIn: parent; text: L.code.slice(0, 4) + "-" + L.code.slice(4); weight: 700; font.pixelSize: 21; font.letterSpacing: 1.5; wrapMode: Text.NoWrap }
                     }
                 }
                 Rectangle {
