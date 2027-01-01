@@ -1,0 +1,47 @@
+#include "liftoff.h"
+#include "texts.h"
+#include <QFontDatabase>
+#include <QGuiApplication>
+#include <QIcon>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickWindow>
+
+int main(int argc, char *argv[])
+{
+    QGuiApplication app(argc, argv);
+    app.setApplicationName("duxova-liftoff");
+    app.setApplicationDisplayName(appName);
+    app.setDesktopFileName("io.github.vinceecniv.DuxovaLiftoff");
+    app.setWindowIcon(QIcon(":/assets/icon.svg"));
+    for (const char *font : {":/assets/fonts/GoogleSansFlex.ttf", ":/assets/fonts/Symbols.ttf"})
+        QFontDatabase::addApplicationFont(font);
+
+    Liftoff liftoff;
+    Texts texts;
+    QQmlApplicationEngine engine;
+    engine.rootContext()->setContextProperty("L", &liftoff);
+    engine.rootContext()->setContextProperty("T", &texts);
+    QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
+    engine.load(QUrl("qrc:/qml/Main.qml"));
+
+    // duxova-liftoff --picture FILE [PART] [STATE]: for the tests and the documentation.
+    const QStringList arguments = app.arguments();
+    if (const int at = arguments.indexOf("--picture"); at > 0 && arguments.size() > at + 1 && !engine.rootObjects().isEmpty()) {
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QTimer::singleShot(700, window, [=, &liftoff] {
+            window->setProperty("show", arguments.value(at + 2));
+            if (const QString state = arguments.value(at + 3); !state.isEmpty()) {
+                const QString name = state.section(':', 0, 0), value = state.section(':', 1);
+                if (name == "fetched") {
+                    liftoff.setProperty("fetched", value.toDouble());
+                } else {
+                    liftoff.setProperty("state", name);
+                    liftoff.setProperty(name == "failed" ? "problem" : "part", name == "failed" ? QVariant(value) : QVariant(value.toDouble()));
+                }
+            }
+        });
+        QTimer::singleShot(2000, window, [=] { QCoreApplication::exit(window->grabWindow().save(arguments[at + 1]) ? 0 : 1); });
+    }
+    return app.exec();
+}

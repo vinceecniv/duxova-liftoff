@@ -1,0 +1,33 @@
+# Duxova Liftoff
+
+Prepares a computer for its liftoff to [Duxova](https://github.com/vinceecniv/Duxova). It looks at the system you have
+now, and makes a USB drive with Duxova that already knows your language, keyboard, Wi-Fi, wallpaper, photo, screens and
+energy settings. You choose what comes along. It also makes an ISO with your choices for a virtual machine.
+
+Nothing of this leaves your computer: the choices go only to your drive, and the installer removes them from it afterwards.
+
+State on 1 January 2027: works on Linux, not released. Windows comes next, macOS later.
+
+## How it is made
+
+| | |
+|---|---|
+| `qml/` | The screens, in Qt Quick, with our own parts |
+| `src/` | `computer*` looks at this computer, `answers` writes the [answer file](https://github.com/vinceecniv/Duxova/blob/main/docs/answers.md), `download` fetches the ISO, `liftoff` ties it together |
+| `engine/` | [Raspberry Pi Imager](https://github.com/raspberrypi/rpi-imager) without its interface: it writes and verifies the drive. `get.sh` fetches the exact version, `patch.py` adds our command line and turns its statistics off |
+| `i18n/texts.json` | Every text, in 16 languages |
+
+```sh
+podman build -t liftoff-builder -f build.Containerfile .
+podman run --rm --security-opt label=disable -v "$PWD:/src" liftoff-builder /src/engine/get.sh /src/out/engine   # once, 4 minutes
+./build.sh test
+tests/pictures.sh nl dark        # pictures of every screen, in out/pictures
+```
+
+`releasesUrl` in `src/liftoff.h` is empty until there is a public ISO; `LIFTOFF_RELEASES` overrules it. The format is that
+of `tests/demo/releases.json`.
+
+## Licences
+
+The app is MIT. The engine is Raspberry Pi Imager, © Raspberry Pi Ltd, Apache-2.0, with our changes in `engine/`. This
+project is not connected to Raspberry Pi Ltd. Google Sans Flex is OFL 1.1, Material Symbols Apache-2.0. See `LICENSES/`.

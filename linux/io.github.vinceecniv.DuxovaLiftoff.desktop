@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Duxova Liftoff
+Comment=Make a USB drive with Duxova that already knows you
+Exec=duxova-liftoff
+Icon=io.github.vinceecniv.DuxovaLiftoff
+Categories=System;Utility;Qt;
+Keywords=usb;iso;install;duxova;
+StartupWMClass=io.github.vinceecniv.DuxovaLiftoff

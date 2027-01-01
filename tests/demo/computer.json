@@ -1,0 +1,102 @@
+{
+ "answers": {
+  "system": {
+   "language": "nl_NL",
+   "time_zone": "Europe/Amsterdam",
+   "hostname": "studio",
+   "keyboard": {
+    "layout": "us",
+    "variant": "intl"
+   }
+  },
+  "user": {
+   "name": "jane",
+   "full_name": "Jane Doe"
+  },
+  "screens": [
+   {
+    "id": "GSM7707",
+    "name": "LG HDR 4K",
+    "scale": 1.5,
+    "position": [
+     0,
+     0
+    ],
+    "size": [
+     3840,
+     2160
+    ],
+    "rotation": 0,
+    "main": true
+   },
+   {
+    "id": "HWP3216",
+    "name": "HP Z27",
+    "scale": 1,
+    "position": [
+     3840,
+     360
+    ],
+    "size": [
+     2560,
+     1440
+    ],
+    "rotation": 0
+   }
+  ],
+  "wifi": [
+   {
+    "name": "Thuis",
+    "security": "wpa",
+    "used": 9,
+    "hidden": false
+   },
+   {
+    "name": "Studio",
+    "security": "wpa3",
+    "used": 5,
+    "hidden": false
+   },
+   {
+    "name": "Cafe",
+    "security": "open",
+    "used": 2,
+    "hidden": false
+   }
+  ],
+  "settings": {
+   "power": {
+    "plugged_in": {
+     "screen_off": 10,
+     "lock": 15,
+     "sleep": 0
+    },
+    "battery": {
+     "screen_off": 5,
+     "lock": 5,
+     "sleep": 15
+    }
+   },
+   "theme": "dark",
+   "clock": "24h",
+   "temperature": "celsius",
+   "first_day_of_week": "monday"
+  }
+ },
+ "files": {
+  "wallpaper": "/src/tests/demo/beach.jpg",
+  "picture": "/src/tests/demo/me.png"
+ },
+ "facts": {
+  "vendor": "LENOVO",
+  "product": "ThinkPad X1 Carbon",
+  "uefi": true,
+  "secure_boot": true,
+  "tpm": true,
+  "nvidia": false,
+  "laptop": true,
+  "memory": 16000000000.0,
+  "x86_64": true,
+  "boot_key": "F12"
+ }
+}

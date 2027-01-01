@@ -1,0 +1,114 @@
+// What the interface talks to: what goes along, where it goes, and the work itself.
+#pragma once
+#include <QFile>
+#include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QObject>
+#include <QProcess>
+#include <QStringList>
+#include <QTemporaryFile>
+#include <QTimer>
+#include <QVariantMap>
+#include <atomic>
+#include <memory>
+
+// The name is only here and in CMakeLists.txt.
+inline constexpr auto appName = "Duxova Liftoff";
+// The list with the newest versions; empty until the first public ISO.
+inline constexpr auto releasesUrl = "";
+
+class Download;
+
+class Liftoff : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(QString name READ name CONSTANT)
+    Q_PROPERTY(QString theme READ theme CONSTANT)                     // only for the pictures
+    Q_PROPERTY(bool looking MEMBER m_looking NOTIFY changed)
+    Q_PROPERTY(QVariantMap facts READ facts NOTIFY changed)
+    Q_PROPERTY(QVariantMap answers READ answers NOTIFY changed)
+    Q_PROPERTY(QVariantMap files READ files NOTIFY changed)
+    Q_PROPERTY(QStringList off MEMBER m_off NOTIFY changed)           // what stays behind
+    Q_PROPERTY(bool plain MEMBER m_plain NOTIFY changed)              // a drive without any answers
+    Q_PROPERTY(QVariantList drives MEMBER m_drives NOTIFY drivesChanged)
+    Q_PROPERTY(QString drive MEMBER m_drive NOTIFY drivesChanged)     // a device, "image" for a virtual machine, or nothing
+    Q_PROPERTY(QVariantList images MEMBER m_images NOTIFY changed)    // ISOs of Duxova on this computer, newest first
+    Q_PROPERTY(QString image MEMBER m_image NOTIFY changed)           // the chosen one, or the channel to download
+    Q_PROPERTY(QVariantMap releases MEMBER m_releases NOTIFY changed)
+    Q_PROPERTY(double fetched MEMBER m_fetched NOTIFY changed)        // how far the download is, -1 without one
+    Q_PROPERTY(bool metered MEMBER m_metered NOTIFY changed)          // this connection costs money or has a limit
+    Q_PROPERTY(QString state MEMBER m_state NOTIFY stateChanged)      // home, preparing, downloading, writing, verifying, done, failed
+    Q_PROPERTY(double part MEMBER m_part NOTIFY stateChanged)
+    Q_PROPERTY(QString problem MEMBER m_problem NOTIFY stateChanged)
+    Q_PROPERTY(QString result MEMBER m_result NOTIFY stateChanged)
+    Q_PROPERTY(bool canRestart MEMBER m_canRestart CONSTANT)
+
+public:
+    explicit Liftoff(QObject *parent = nullptr);
+    ~Liftoff() override;
+
+    QString name() const { return appName; }
+    QString theme() const { return qEnvironmentVariable("LIFTOFF_THEME"); }
+    QVariantMap facts() const { return m_facts.toVariantMap(); }
+    QVariantMap answers() const { return m_answers.toVariantMap(); }
+    QVariantMap files() const { return m_files.toVariantMap(); }
+
+    Q_INVOKABLE void look();
+    Q_INVOKABLE void take(const QString &key, bool on);
+    Q_INVOKABLE void set(const QString &path, const QVariant &value);  // "user.name"; undefined removes it
+    Q_INVOKABLE void setFile(const QString &key, const QUrl &file);
+    Q_INVOKABLE void setNetwork(int index, const QString &key, const QVariant &value);
+    Q_INVOKABLE void choose(const QString &drive);
+    Q_INVOKABLE void chooseImage(const QString &image);
+    Q_INVOKABLE void fetch(const QString &channel);    // download it already, while somebody looks around
+    Q_INVOKABLE void stopFetch();
+    Q_INVOKABLE void addImage(const QUrl &file);
+    Q_INVOKABLE void setPassword(const QString &password) { m_password = password; }
+    Q_INVOKABLE void setPassphrase(const QString &passphrase) { m_passphrase = passphrase; }
+    Q_INVOKABLE void start(const QUrl &target = {});   // a target only for a virtual machine
+    Q_INVOKABLE void cancel();
+    Q_INVOKABLE void home();
+    Q_INVOKABLE void restart();
+    Q_INVOKABLE QString localeName(const QString &code) const;
+    Q_INVOKABLE QString sizeText(double bytes) const;
+    Q_INVOKABLE QStringList languages() const;
+    Q_INVOKABLE QStringList timeZones() const;
+    Q_INVOKABLE QString accountName(const QString &name) const;
+    Q_INVOKABLE bool goodAccountName(const QString &name) const;
+
+    // The answer file as it is written now. Passwords of networks must be known.
+    QJsonObject build(bool image) const;
+
+signals:
+    void changed();
+    void drivesChanged();
+    void stateChanged();
+
+private:
+    void findDrives();
+    void findImages();
+    void findReleases();
+    void go(const QString &state, double part = -1);
+    void fail(const QString &code);
+    void dropDownload();
+    void fetchFailed(const QString &code);
+    void withImage(const QString &image);
+    void writeDrive(const QString &image);
+    void writeImage(const QString &image);
+    QString engine() const;
+
+    bool m_looking = true, m_canRestart = false, m_plain = false;
+    std::atomic<bool> m_cancelled = false;  // also read while copying
+    QJsonObject m_facts, m_answers, m_files;
+    QStringList m_off;
+    QVariantList m_drives, m_images;
+    QString m_drive, m_image, m_state = "home", m_problem, m_result, m_password, m_passphrase, m_target;
+    QVariantMap m_releases;
+    double m_part = -1, m_fetched = -1;
+    bool m_metered = false, m_waiting = false;  // waiting: the drive is made as soon as the download is there
+    QTimer m_poll;
+    QNetworkAccessManager m_net;
+    QProcess *m_writer = nullptr;
+    Download *m_download = nullptr;
+    std::unique_ptr<QTemporaryFile> m_tail;
+};

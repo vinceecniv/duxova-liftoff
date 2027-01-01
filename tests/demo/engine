@@ -1,0 +1,2 @@
+#!/bin/sh
+echo '{"drives":[{"device":"/dev/sdz","name":"SanDisk Ultra Fit","size":61530439680,"labels":["VAKANTIE"]}]}'

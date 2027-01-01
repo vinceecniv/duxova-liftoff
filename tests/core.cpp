@@ -1,0 +1,281 @@
+#include "answers.h"
+#include "computer.h"
+#include "liftoff.h"
+#include "texts.h"
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QSignalSpy>
+#include <QCryptographicHash>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QtEndian>
+
+// A small disk image with a partition for the answers, as build/stage-iso.sh of Duxova makes it.
+static QString image(const QString &folder, const QString &name = "Duxova-45-20270101-x86_64.iso", bool right = true)
+{
+    QByteArray disk(4 << 20, 'x');
+    QByteArray header(92, '\0'), entry(128, '\0');
+    header.replace(0, 8, "EFI PART");
+    qToLittleEndian<quint64>(2, header.data() + 72); qToLittleEndian<quint32>(4, header.data() + 80); qToLittleEndian<quint32>(128, header.data() + 84);
+    disk.replace(512, 92, header);
+    disk.replace(1024, 512, QByteArray(512, '\0'));
+    entry.replace(0, 16, QByteArray::fromHex(right ? "647c2f3b1e9a0b4d8c55d0c0a7a45001" : "af3dc60f838472478e793d69d8477de4"));
+    qToLittleEndian<quint64>(2048, entry.data() + 32); qToLittleEndian<quint64>(6143, entry.data() + 40);
+    disk.replace(1024 + 256, 128, entry);
+    QFile file(folder + "/" + name);
+    (void)file.open(QIODevice::WriteOnly); file.write(disk);
+    return file.fileName();
+}
+static QByteArray bytes(const QString &path) { QFile f(path); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray(); }
+
+class Core : public QObject
+{
+    Q_OBJECT
+    QTemporaryDir dir;
+
+    void computer(const QJsonObject &answers, const QJsonObject &files = {})
+    {
+        QFile f(dir.filePath("computer.json"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(QJsonDocument(QJsonObject{{"answers", answers}, {"files", files}, {"facts", QJsonObject{}}}).toJson());
+        qputenv("LIFTOFF_COMPUTER", f.fileName().toUtf8());
+    }
+    QString engine(const QByteArray &script)
+    {
+        QFile f(dir.filePath("engine"));
+        (void)f.open(QIODevice::WriteOnly); f.write("#!/bin/sh\n" + script); f.close();
+        f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        qputenv("LIFTOFF_ENGINE", f.fileName().toUtf8());
+        return f.fileName();
+    }
+
+private slots:
+    void init()
+    {
+        QDir(dir.filePath("iso")).removeRecursively();
+        QDir(dir.path()).mkpath("iso");
+        qputenv("LIFTOFF_IMAGES", dir.filePath("iso").toUtf8());
+        qunsetenv("LIFTOFF_RELEASES");
+        engine("echo '{\"drives\":[]}'\n");
+        computer({});
+    }
+    void hash()
+    {
+        // From the description of SHA-crypt, and from openssl passwd -6.
+        QCOMPARE(Answers::hash("Hello world!", "saltstringsaltst").left(20), QByteArray("$6$saltstringsaltst$"));
+        QCOMPARE(Answers::hash("duxova12", "abcdefghijklmnop"), QByteArray(qgetenv("HASH_1")));
+        QCOMPARE(Answers::hash(QString::fromUtf8("pässwörd — long enough to need more than one round of sixty-four bytes of sum"), "0123456789./ABCD"), QByteArray(qgetenv("HASH_2")));
+        QVERIFY(Answers::hash("a") != Answers::hash("a"));
+        QVERIFY(Answers::hash("").isEmpty());
+    }
+    void names()
+    {
+        QCOMPARE(Answers::accountName("José van Dam"), "jose");
+        QCOMPARE(Answers::accountName("3Dmaker"), "dmaker");
+        QCOMPARE(Answers::hostName("DESKTOP_4F.local"), "desktop-4f");
+    }
+    void places()
+    {
+        const QString good = image(dir.filePath("iso"));
+        const auto place = Answers::place(good);
+        QVERIFY(place);
+        QCOMPARE(place->offset, 2048u * 512);
+        QCOMPARE(place->size, 4096u * 512);
+        QVERIFY(!Answers::place(image(dir.path(), "other.iso", false)));
+        QVERIFY(!Answers::place(dir.filePath("nothing")));
+        const QByteArray before = bytes(good);
+        QCOMPARE(Answers::put(good, {{"duxova_answers", 1}}), QString());
+        const QByteArray after = bytes(good);
+        QCOMPARE(after.size(), before.size());
+        QCOMPARE(after.left(place->offset), before.left(place->offset));
+        QVERIFY(after.mid(place->offset).startsWith("DUXOVA-ANSWERS\n{\"duxova_answers\":1}\0"));
+        QCOMPARE(after.mid(place->offset + place->size), before.mid(place->offset + place->size));
+    }
+    void edid()
+    {
+        QByteArray e(128, '\0');
+        e.replace(0, 8, QByteArray::fromHex("00ffffffffffff00"));
+        e.replace(8, 4, QByteArray::fromHex("1e6d0777"));
+        e.replace(54, 18, QByteArray::fromHex("000000ff00") + "ABC123\n      ");
+        const QJsonObject s = Computer::edid(e);
+        QCOMPARE(s["id"].toString(), "GSM7707");
+        QCOMPARE(s["serial"].toString(), "ABC123");
+        QVERIFY(Computer::edid("x").isEmpty());
+    }
+    void bootKeys()
+    {
+        QCOMPARE(Computer::bootKey("LENOVO", "20XW"), "F12");
+        QCOMPARE(Computer::bootKey("ASUSTeK COMPUTER INC.", "VivoBook 15"), "Esc");
+        QCOMPARE(Computer::bootKey("ASUSTeK COMPUTER INC.", "PRIME B650"), "F8");
+        QCOMPARE(Computer::bootKey("Nobody", ""), "");
+    }
+    void looksHere()
+    {
+        // Whatever computer this is: it may not fail, and never tells a password.
+        const QJsonObject found = Computer::look();
+        QVERIFY(found["answers"]["system"]["time_zone"].isString());
+        QVERIFY(!QJsonDocument(found).toJson().contains("password"));
+    }
+    void builds()
+    {
+        computer({{"system", QJsonObject{{"language", "nl_NL"}, {"time_zone", "Europe/Amsterdam"}, {"hostname", "pc"}}},
+                  {"user", QJsonObject{{"name", "jane"}, {"full_name", "Jane"}}},
+                  {"screens", QJsonArray{QJsonObject{{"id", "GSM7707"}, {"name", "LG"}, {"scale", 1.5}}}},
+                  {"settings", QJsonObject{{"clock", "24h"}, {"theme", "dark"}}},
+                  {"wifi", QJsonArray{QJsonObject{{"name", "Old"}, {"used", 1}, {"security", "wpa"}, {"password", "12345678"}}, QJsonObject{{"name", "Home"}, {"used", 9}, {"security", "wpa"}, {"password", "87654321"}}}}});
+        Liftoff l;
+        QJsonObject a = l.build(false);
+        QCOMPARE(a["wifi"].toArray().size(), 1);  // only the network in use
+        QCOMPARE(a["wifi"].toArray().first(), QJsonValue(QJsonObject{{"name", "Home"}, {"security", "wpa"}, {"password", "87654321"}}));
+        QCOMPARE(a["screens"].toArray().first(), QJsonValue(QJsonObject{{"id", "GSM7707"}, {"scale", 1.5}}));
+        QVERIFY(!a["user"].toObject().contains("password_hash"));
+        l.setPassword("secret");
+        l.setPassphrase("open sesame");
+        l.set("disk.encrypt", true);
+        a = l.build(false);
+        QVERIFY(a["user"].toObject()["password_hash"].toString().startsWith("$6$"));
+        QVERIFY(!QJsonDocument(a).toJson().contains("open sesame"));
+        a = l.build(true);
+        QCOMPARE(a["disk"].toObject()["passphrase"].toString(), "open sesame");
+        QVERIFY(!a.contains("wifi") && !a.contains("screens"));
+        for (const char *key : {"language", "account", "theme", "hostname", "wifi", "screens"})
+            l.take(key, false);
+        l.set("disk", {});
+        QCOMPARE(l.build(false), (QJsonObject{{"duxova_answers", 1}}));
+    }
+    void picture()
+    {
+        QImage big(3000, 2000, QImage::Format_RGB32);
+        big.fill(Qt::darkCyan);
+        big.save(dir.filePath("big.png"));
+        const auto back = QImage::fromData(QByteArray::fromBase64(Answers::picture(dir.filePath("big.png"), 512, 1 << 20, true).toLatin1()));
+        QCOMPARE(back.size(), QSize(512, 512));
+        QVERIFY(Answers::picture(dir.filePath("engine"), 512, 1 << 20, true).isEmpty());
+    }
+    void makesIso()
+    {
+        const QString iso = image(dir.filePath("iso")), target = dir.filePath("mine.iso");
+        const QByteArray before = bytes(iso);
+        Liftoff l;
+        QCOMPARE(l.property("image").toString(), iso);
+        l.choose("image");
+        l.start(QUrl::fromLocalFile(target));
+        QTRY_COMPARE(l.property("state").toString(), "done");
+        QCOMPARE(bytes(iso), before);
+        QVERIFY(bytes(target).contains("DUXOVA-ANSWERS\n"));
+        QVERIFY(!(QFile::permissions(target) & (QFile::ReadGroup | QFile::ReadOther)));
+        l.home();
+        l.start(QUrl::fromLocalFile(iso));  // never over the ISO itself
+        QTRY_COMPARE(l.property("problem").toString(), "same");
+        QCOMPARE(bytes(iso), before);
+    }
+    void writesStick()
+    {
+        image(dir.filePath("iso"));
+        const QByteArray drives = "if [ \"$1\" = drives ]; then echo '{\"drives\":[{\"device\":\"/dev/sdz\",\"name\":\"Stick\",\"size\":8e9,\"labels\":[]}]}'; exit; fi\n";
+        engine(drives + "echo \"$@\" > '" + dir.filePath("said").toUtf8() + "'; cp \"$5\" '" + dir.filePath("tail").toUtf8() + "'\necho '{\"step\":\"writing\",\"part\":0.5}'; sleep 0.1; echo '{\"done\":true}'\n");
+        Liftoff l;
+        QTRY_COMPARE(l.property("drive").toString(), "/dev/sdz");  // the only one is chosen
+        QSignalSpy spy(&l, &Liftoff::stateChanged);
+        l.start();
+        QTRY_COMPARE(l.property("state").toString(), "done");
+        QVERIFY(bytes(dir.filePath("tail")).startsWith("DUXOVA-ANSWERS\n"));
+        const QByteArrayList said = bytes(dir.filePath("said")).trimmed().split(' ');
+        QCOMPARE(said[2], QByteArray("/dev/sdz"));
+        QCOMPARE(said.last(), QByteArray::number(2048 * 512));
+        QVERIFY(!QFile::exists(said[4]));  // the secrets are gone
+        l.home();
+        l.setProperty("plain", true);
+        l.start();
+        QTRY_COMPARE(l.property("state").toString(), "done");
+        QCOMPARE(bytes(dir.filePath("tail")), QByteArray(4096 * 512, '\0'));  // nothing of this computer
+        l.setProperty("plain", false);
+        l.home();
+        engine(drives + "echo '{\"error\":\"gone\",\"code\":\"removed\"}'; exit 1\n");
+        l.start();
+        QTRY_COMPARE(l.property("problem").toString(), "removed");
+        l.home();
+        engine(drives + "echo '{\"step\":\"writing\",\"part\":0.1}'; cat > /dev/null; echo '{\"error\":\"cancelled\",\"code\":\"cancelled\"}'; exit 3\n");
+        l.start();
+        QTRY_COMPARE(l.property("part").toDouble(), 0.1);
+        l.cancel();
+        QTRY_COMPARE(l.property("state").toString(), "home");
+    }
+    void downloads()
+    {
+        const QString iso = image(dir.path(), "Duxova-45-20270201-x86_64.iso");
+        const auto release = [&](const QByteArray &sum) {
+            QFile f(dir.filePath("releases.json"));
+            (void)f.open(QIODevice::WriteOnly);
+            f.write(QJsonDocument(QJsonObject{{"stable", QJsonObject{{"version", "45"}, {"date", "20270201"}, {"url", QUrl::fromLocalFile(iso).toString()}, {"size", 4 << 20}, {"sha256", QString::fromLatin1(sum)}}}}).toJson());
+            f.close();
+            qputenv("LIFTOFF_RELEASES", QUrl::fromLocalFile(f.fileName()).toEncoded());
+        };
+        release(QByteArray(64, '0'));
+        qputenv("LIFTOFF_METERED", "1");  // then nothing comes by itself
+        {
+            Liftoff l;
+            QTRY_COMPARE(l.property("image").toString(), "stable");
+            l.choose("image");
+            l.start(QUrl::fromLocalFile(dir.filePath("out.iso")));
+            QTRY_COMPARE(l.property("problem").toString(), "damaged");
+            QVERIFY(QDir(dir.filePath("iso")).isEmpty());
+        }
+        release(QCryptographicHash::hash(bytes(iso), QCryptographicHash::Sha256).toHex());
+        Liftoff l;
+        QTRY_COMPARE(l.property("image").toString(), "stable");
+        l.choose("image");
+        l.start(QUrl::fromLocalFile(dir.filePath("out.iso")));
+        QTRY_COMPARE(l.property("state").toString(), "done");
+        QVERIFY(QFile::exists(dir.filePath("iso/Duxova-45-20270201-x86_64.iso")));
+    }
+    void fetchesByItself()
+    {
+        const QString iso = image(dir.path(), "Duxova-45-20270201-x86_64.iso"), here = dir.filePath("iso/Duxova-45-20270201-x86_64.iso");
+        QFile f(dir.filePath("releases.json"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(QJsonDocument(QJsonObject{{"stable", QJsonObject{{"version", "45"}, {"date", "20270201"}, {"url", QUrl::fromLocalFile(iso).toString()}, {"size", 4 << 20},
+                {"sha256", QString::fromLatin1(QCryptographicHash::hash(bytes(iso), QCryptographicHash::Sha256).toHex())}}}}).toJson());
+        f.close();
+        qputenv("LIFTOFF_RELEASES", QUrl::fromLocalFile(f.fileName()).toEncoded());
+        qputenv("LIFTOFF_METERED", "1");
+        {
+            Liftoff l;
+            QTRY_COMPARE(l.property("image").toString(), "stable");
+            QTest::qWait(100);
+            QVERIFY(!QFile::exists(here));
+        }
+        qputenv("LIFTOFF_METERED", "0");
+        {
+            Liftoff l;
+            QTRY_COMPARE(l.property("fetched").toDouble(), 0.0);
+            l.stopFetch();
+            QCOMPARE(l.property("fetched").toDouble(), -1.0);
+            QCOMPARE(l.property("problem").toString(), "");
+            QVERIFY(QDir(dir.filePath("iso")).isEmpty());
+            l.fetch("stable");
+            QTRY_COMPARE(l.property("image").toString(), here);
+            QCOMPARE(l.property("state").toString(), "home");
+        }
+        QFile::remove(here);
+        const QString old = image(dir.filePath("iso"));
+        Liftoff l;
+        QTRY_VERIFY(!l.property("releases").toMap().isEmpty());
+        QCOMPARE(l.property("image").toString(), old);  // what is here is chosen, and nothing is downloaded
+        QCOMPARE(l.property("fetched").toDouble(), -1.0);
+    }
+    void texts()
+    {
+        QFile f(":/i18n/texts.json");
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QJsonObject all = QJsonDocument::fromJson(f.readAll()).object();
+        for (auto it = all.begin(); it != all.end(); ++it)
+            for (const char *language : {"en", "nl", "de", "fr", "es", "it", "pt", "pl", "ru", "uk", "sv", "hu", "vi", "ja", "ko", "zh"}) {
+                const QString text = it->toObject()[language].toString();
+                QVERIFY2(!text.isEmpty(), qPrintable(it.key() + " " + language));
+                QVERIFY2(text.count("%1") == it->toObject()["en"].toString().count("%1"), qPrintable(it.key() + " " + language));
+            }
+    }
+};
+QTEST_MAIN(Core)
+#include "core.moc"
