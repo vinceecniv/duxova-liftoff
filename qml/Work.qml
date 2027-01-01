@@ -46,6 +46,8 @@ Rectangle {
 
     property alias keys: keys
     BootKeys { id: keys }
+    property alias restart: restart
+    Restart { id: restart }
 
     // ------------------------------------------------ over
     Rectangle {
@@ -111,8 +113,10 @@ Rectangle {
             }
             Row {
                 anchors.right: parent.right; spacing: 8; topPadding: 6
-                Action { visible: root.done && !L.result && L.canRestart; kind: "plain"; text: T.t("restart"); onClicked: L.restart() }
-                Action { text: T.t(root.failed ? "back" : "ready"); onClicked: L.home() }
+                readonly property bool start: root.done && !L.result && L.canStart
+                Action { visible: root.done && !L.result && L.canRestart && !L.canStart; kind: "plain"; text: T.t("restart"); onClicked: L.restart() }
+                Action { kind: parent.start ? "plain" : "main"; text: T.t(root.failed ? "back" : "ready"); onClicked: L.home() }
+                Action { visible: parent.start; icon: "rocket_launch"; text: T.t("start_now"); onClicked: { L.starting = ""; restart.open() } }
             }
         }
     }

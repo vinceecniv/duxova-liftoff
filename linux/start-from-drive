@@ -1,0 +1,19 @@
+#!/bin/bash
+# Let the firmware start once from a drive that Liftoff made; after that everything is as before. Runs as root.
+# Usage: start-from-drive /dev/sdX. The installer of Duxova removes the entry, and so does the next run of this.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+label="Duxova Liftoff" drive=${1:-}
+fail() { echo "$*" >&2; exit 1; }
+[ $# = 1 ] && [[ $drive =~ ^/dev/(sd[a-z]+|mmcblk[0-9]+|nvme[0-9]+n[0-9]+)$ ]] && [ -b "$drive" ] || fail "not a drive"
+[ -d /sys/firmware/efi/efivars ] || fail "no UEFI"
+lsblk -dnPo TRAN,RM,HOTPLUG "$drive" | grep -qE 'TRAN="usb"|="1"' || fail "not a removable drive"  # not every stick says all three
+parts=$(lsblk -nro PARTN,PARTTYPE "$drive")
+grep -q ' 3b2f7c64-9a1e-4d0b-8c55-d0c0a7a45001$' <<< "$parts" || fail "no Duxova on this drive"
+part=$(awk '$2 == "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" { print $1; exit }' <<< "$parts"); [ -n "$part" ] || fail "nothing to start from"
+entries() { efibootmgr | sed -n "s/^Boot\([0-9A-Fa-f]\{4\}\)\*\? $label\b.*/\1/p"; }
+clean() { for n in $(entries); do efibootmgr -q -b "$n" -B || :; done; }
+clean
+efibootmgr -q -C -d "$drive" -p "$part" -L "$label" -l '\EFI\BOOT\BOOTX64.EFI' || fail "the firmware takes no entry"  # not in the boot order
+n=$(entries | head -1)
+if [ -z "$n" ] || ! efibootmgr -q -n "$n" || ! efibootmgr | grep -qi "^BootNext: $n$"; then clean; fail "the firmware does not remember it"; fi

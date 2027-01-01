@@ -15,6 +15,7 @@ State on 1 January 2027: works on Linux, not released. Windows comes next, macOS
 | `qml/` | The screens, in Qt Quick, with our own parts |
 | `src/` | `computer*` looks at this computer, `answers` writes the [answer file](https://github.com/vinceecniv/Duxova/blob/main/docs/answers.md), `download` fetches the ISO, `liftoff` ties it together |
 | `engine/` | [Raspberry Pi Imager](https://github.com/raspberrypi/rpi-imager) without its interface: it writes and verifies the drive. `get.sh` fetches the exact version, `patch.py` adds our command line and turns its statistics off |
+| `linux/` | The installation on Linux. `start-from-drive` lets the firmware start from the new drive once, without a key |
 | `i18n/texts.json` | Every text, in 16 languages |
 
 ```sh

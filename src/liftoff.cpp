@@ -25,6 +25,8 @@ Liftoff::Liftoff(QObject *parent) : QObject(parent)
 {
 #ifdef Q_OS_LINUX
     m_canRestart = QDir("/sys/firmware/efi").exists() && !QStandardPaths::findExecutable("systemctl").isEmpty();
+    m_canStart = m_canRestart && QFile::exists(starter()) && !QStandardPaths::findExecutable("pkexec").isEmpty()
+        && !QStandardPaths::findExecutable("efibootmgr", {"/usr/sbin", "/usr/bin", "/sbin"}).isEmpty();
 #endif
     m_poll.setInterval(2000);
     connect(&m_poll, &QTimer::timeout, this, &Liftoff::findDrives);
@@ -52,6 +54,9 @@ Liftoff::~Liftoff()
             m_writer->kill();
     }
 }
+
+// Next to the engine: the small program that talks to the firmware.
+QString Liftoff::starter() const { return QFileInfo(engine()).absolutePath() + "/start-from-drive"; }
 
 QString Liftoff::engine() const
 {
@@ -512,6 +517,8 @@ void Liftoff::writeDrive(const QString &image)
     if (data.isEmpty() || !m_tail->open() || m_tail->write(data) != data.size() || !m_tail->flush())
         return fail("save");
     m_driveName.clear();
+    m_made = m_drive;
+    m_starting.clear();
     for (const QVariant &d : std::as_const(m_drives))
         if (d.toMap()["device"] == m_drive)
             m_driveName = d.toMap()["name"].toString();
@@ -608,6 +615,31 @@ void Liftoff::cancel()
         stopFetch();
     if (m_writer)
         m_writer->closeWriteChannel();
+}
+
+// The firmware gets a note to start from the drive the next time, and only then.
+void Liftoff::startFromDrive()
+{
+    if (m_starting == "busy" || m_made.isEmpty())
+        return;
+    m_starting = "busy";
+    emit changed();
+    auto *process = new QProcess(this);
+    const auto ended = [this, process](int code) {
+        if (m_starting != "busy")
+            return;
+        process->deleteLater();
+        const bool refused = code == 126 || code == 127;  // no password given: then nothing happens
+        m_starting = code == 0 || refused ? "" : "failed";
+        if (code == 0)
+            QProcess::startDetached("systemctl", {"reboot"});
+        else
+            qWarning("%s", process->readAllStandardError().trimmed().constData());
+        emit changed();
+    };
+    connect(process, &QProcess::finished, this, [ended](int code, QProcess::ExitStatus status) { ended(status == QProcess::NormalExit ? code : 1); });
+    connect(process, &QProcess::errorOccurred, this, [ended](QProcess::ProcessError error) { if (error == QProcess::FailedToStart) ended(1); });
+    process->start("pkexec", {starter(), m_made});
 }
 
 void Liftoff::restart()

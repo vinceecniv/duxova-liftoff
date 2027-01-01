@@ -191,6 +191,29 @@ private slots:
         QVERIFY(!QFile::exists(said[4]));  // the secrets are gone
         l.home();
         QCOMPARE(l.property("driveName").toString(), l.property("drives").toList()[0].toMap()["name"].toString());
+        // Once from the drive: a helper asks for it, and only then it restarts.
+        const auto program = [&](const QString &name, const QByteArray &does) {
+            QFile f(dir.filePath("bin/" + name));
+            QVERIFY(QDir().mkpath(dir.filePath("bin")) && f.open(QIODevice::WriteOnly));
+            f.write("#!/bin/sh\n" + does);
+            f.close();
+            f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        };
+        const QByteArray path = qgetenv("PATH");
+        qputenv("PATH", dir.filePath("bin").toUtf8() + ":" + path);
+        const QString restarted = dir.filePath("restarted");
+        program("systemctl", "echo \"$@\" > " + restarted.toUtf8());
+        for (const auto &[code, state] : {std::pair<int, const char *>{1, "failed"}, {126, ""}}) {
+            program("pkexec", "exit " + QByteArray::number(code));
+            l.startFromDrive();
+            QCOMPARE(l.property("starting").toString(), "busy");
+            QTRY_COMPARE(l.property("starting").toString(), state);
+            QVERIFY(!QFile::exists(restarted));
+        }
+        program("pkexec", "case \"$1 $2\" in */start-from-drive\\ /dev/*) exit 0 ;; esac; exit 1");
+        l.startFromDrive();
+        QTRY_COMPARE(bytes(restarted), QByteArray("reboot\n"));
+        qputenv("PATH", path);
         l.setProperty("plain", true);
         l.start();
         QTRY_COMPARE(l.property("state").toString(), "done");

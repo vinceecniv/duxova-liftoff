@@ -40,6 +40,8 @@ class Liftoff : public QObject
     Q_PROPERTY(bool metered MEMBER m_metered NOTIFY changed)          // this connection costs money or has a limit
     Q_PROPERTY(QString state MEMBER m_state NOTIFY stateChanged)      // home, preparing, downloading, writing, verifying, done, failed
     Q_PROPERTY(QVariantList bootKeys READ bootKeys CONSTANT)
+    Q_PROPERTY(bool canStart MEMBER m_canStart CONSTANT)              // from the drive, once, without a key
+    Q_PROPERTY(QString starting MEMBER m_starting NOTIFY changed)     // "", busy or failed
     Q_PROPERTY(QString driveName MEMBER m_driveName NOTIFY stateChanged)  // of the drive that is made; it is gone from the list once it is ejected
     Q_PROPERTY(double speed MEMBER m_speed NOTIFY stateChanged)       // bytes per second while writing, 0 when it is not known
     Q_PROPERTY(int minutes MEMBER m_minutes NOTIFY stateChanged)      // until this step is over: 0 is less than one, -1 is not known
@@ -73,6 +75,7 @@ public:
     Q_INVOKABLE void start(const QUrl &target = {});   // a target only for a virtual machine
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void home();
+    Q_INVOKABLE void startFromDrive();
     Q_INVOKABLE void restart();
     Q_INVOKABLE QString localeName(const QString &code) const;
     QVariantList bootKeys() const;
@@ -103,15 +106,16 @@ private:
     void writeDrive(const QString &image);
     void writeImage(const QString &image);
     QString engine() const;
+    QString starter() const;
 
-    bool m_looking = true, m_canRestart = false, m_plain = false;
+    bool m_looking = true, m_canRestart = false, m_canStart = false, m_plain = false;
     std::atomic<bool> m_cancelled = false;  // also read while copying
     QJsonObject m_facts, m_answers, m_files;
     QStringList m_off;
     QVariantList m_drives, m_images;
     QString m_drive, m_image, m_state = "home", m_problem, m_result, m_password, m_passphrase, m_target;
     QVariantMap m_releases;
-    QString m_driveName;
+    QString m_driveName, m_made, m_starting;
     double m_part = -1, m_fetched = -1, m_speed = 0;
     int m_minutes = -1;
     QElapsedTimer m_measured;
