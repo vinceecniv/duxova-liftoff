@@ -80,9 +80,16 @@ Rectangle {
             Words {
                 width: parent.width; elide: Text.ElideRight; wrapMode: Text.NoWrap; font.pixelSize: 13
                 color: source.wrong ? Look.error : Look.soft
-                text: source.wrong ? T.t("error_" + L.problem) : source.busy ? T.t("fetching", Math.floor(L.fetched * 100) + "%") : root.downloads ? T.t(L.metered ? "metered" : "will_download", L.sizeText(source.release?.size ?? 0))
+                text: source.wrong ? T.t("error_" + L.problem) : source.busy ? (L.fetchSpeed > 0 ? (whole.implicitWidth <= width ? whole.text : whole.short_) : T.t("fetching", Math.floor(L.fetched * 100) + "%")) : root.downloads ? T.t(L.metered ? "metered" : "will_download", L.sizeText(source.release?.size ?? 0))
                     : source.newer ? T.t("newer") : root.image ? T.t("is_here") : T.t("choose_iso_more")
             }
+        }
+        // The speed only where it fits: half a number says nothing.
+        Words {
+            id: whole
+            readonly property string short_: Math.floor(L.fetched * 100) + "% · " + Look.left(L.fetchMinutes)
+            visible: false; wrapMode: Text.NoWrap; font.pixelSize: 13
+            text: short_ + " · " + T.t("per_second", L.sizeText(L.fetchSpeed, L.fetchSpeed < 10e6 ? 1 : 0))
         }
         // The right one is chosen already; this is for who wants another.
         Rectangle {

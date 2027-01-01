@@ -39,6 +39,8 @@ class Liftoff : public QObject
     Q_PROPERTY(QString image MEMBER m_image NOTIFY changed)           // the chosen one, or the channel to download
     Q_PROPERTY(QVariantMap releases MEMBER m_releases NOTIFY changed)
     Q_PROPERTY(double fetched MEMBER m_fetched NOTIFY changed)        // how far the download is, -1 without one
+    Q_PROPERTY(double fetchSpeed MEMBER m_fetchSpeed NOTIFY changed)  // bytes per second of the download, 0 when it is not known
+    Q_PROPERTY(int fetchMinutes MEMBER m_fetchMinutes NOTIFY changed)  // until it is here, as minutes
     Q_PROPERTY(bool metered MEMBER m_metered NOTIFY changed)          // this connection costs money or has a limit
     Q_PROPERTY(QString state MEMBER m_state NOTIFY stateChanged)      // home, preparing, downloading, writing, verifying, done, failed
     Q_PROPERTY(QVariantList bootKeys READ bootKeys CONSTANT)
@@ -128,9 +130,9 @@ private:
     QString m_drive, m_image, m_state = "home", m_problem, m_result, m_password, m_passphrase, m_target;
     QVariantMap m_releases, m_update, m_updateFile;
     QString m_driveName, m_made, m_starting, m_code;
-    double m_part = -1, m_fetched = -1, m_speed = 0;
-    int m_minutes = -1;
-    QElapsedTimer m_measured;
+    double m_part = -1, m_fetched = -1, m_speed = 0, m_fetchSpeed = 0, m_fetchBefore = 0;
+    int m_minutes = -1, m_fetchMinutes = -1;
+    QElapsedTimer m_measured, m_fetchMeasured;
     bool m_metered = false, m_waiting = false;  // waiting: the drive is made as soon as the download is there
     QTimer m_poll;
     QNetworkAccessManager m_net;

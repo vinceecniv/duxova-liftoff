@@ -74,8 +74,10 @@ Rectangle {
             Words { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Look.heroInk; text: T.t(root.now === "preparing" ? "step_permission" : L.drive === "image" ? "step_wait" : "step_keep") }
             Words {  // keeps its place, so nothing moves when it is known
                 width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Look.heroInk; weight: 600; font.features: ({ tnum: 1 })
-                opacity: L.speed > 0 && ["writing", "verifying"].includes(root.now) ? 1 : 0
-                text: T.t("per_second", L.sizeText(L.speed, 0)) + " · " + (L.minutes < 1 ? T.t("minute_left") : T.t("minutes_left", L.minutes))
+                readonly property bool fetches: root.now === "downloading"
+                readonly property real speed: fetches ? L.fetchSpeed : L.speed
+                opacity: speed > 0 && ["downloading", "writing", "verifying"].includes(root.now) ? 1 : 0
+                text: T.t("per_second", L.sizeText(speed, speed < 10e6 ? 1 : 0)) + " · " + Look.left(fetches ? L.fetchMinutes : L.minutes)
                 Behavior on opacity { NumberAnimation { duration: Look.calm } }
             }
         }

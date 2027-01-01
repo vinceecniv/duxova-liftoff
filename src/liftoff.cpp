@@ -569,13 +569,23 @@ void Liftoff::fetch(const QString &channel)
         return fetchFailed("space");
     m_problem.clear();
     m_image = channel;
-    m_fetched = 0;
+    m_fetched = m_fetchSpeed = m_fetchBefore = 0;
+    m_fetchMinutes = -1;
+    m_fetchMeasured.start();
     emit changed();
     emit stateChanged();
     m_download = new Download(url, path, release["size"].toDouble(), release["sha256"].toString().toLatin1(), this);
     // Both come from the thread of the download, so they wait for the window; what was stopped says nothing any more.
-    connect(m_download, &Download::progress, this, [this](double part) {
+    connect(m_download, &Download::progress, this, [this, size = release["size"].toDouble()](double part) {
         m_fetched = part;
+        // The first number soon, and then calmly: one that keeps changing nobody reads.
+        if (const qint64 passed = m_fetchMeasured.elapsed(); passed >= (m_fetchSpeed > 0 ? 3000 : 1500)) {
+            const double now = (part - m_fetchBefore) * size * 1000 / passed;
+            m_fetchSpeed = m_fetchSpeed > 0 ? 0.6 * m_fetchSpeed + 0.4 * now : now;
+            m_fetchMinutes = m_fetchSpeed > 0 ? calmMinutes(m_fetchMinutes, (1 - part) * size / m_fetchSpeed) : -1;
+            m_fetchBefore = part;
+            m_fetchMeasured.start();
+        }
         emit changed();
         if (m_state == "downloading")
             go("downloading", part);

@@ -30,6 +30,7 @@ QtObject {
     // A warning and no refusal: the choice is that of the user. The installer and the Duxova app have the same rule.
     function weak(text) { return text.length > 0 && (text.length < 8 || (/^\d+$/.test(text) && text.length < 12) || new Set(text).size < 4) }
     readonly property int calm: 320
+    function left(minutes) { return minutes < 1 ? T.t("minute_left") : T.t("minutes_left", minutes) }
     // What happens with a thing that does not come along.
     function without(key) { return T.t(["language", "keyboard", "account"].includes(key) ? "off_asked" : key === "wifi" ? "off_later" : "off_default") }
     // Duxova speaks every language, Dux Shell not yet. Who chose its language knows already.

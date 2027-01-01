@@ -7,6 +7,9 @@
 #include <QSignalSpy>
 #include <QCryptographicHash>
 #include <QTemporaryDir>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTimer>
 #include <QTest>
 #include <QtEndian>
 
@@ -358,6 +361,40 @@ private slots:
         l.start(QUrl::fromLocalFile(dir.filePath("out.iso")));
         QTRY_COMPARE(l.property("state").toString(), "done");
         QVERIFY(QFile::exists(dir.filePath("iso/Duxova-45-20270201-x86_64.iso")));
+    }
+    void saysHowFastItComes()
+    {
+        QDir(dir.filePath("iso")).removeRecursively();
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        const qint64 size = 4 << 20;
+        connect(&server, &QTcpServer::newConnection, &server, [&] {
+            QTcpSocket *s = server.nextPendingConnection();
+            s->write("HTTP/1.1 200 OK\r\nContent-Length: " + QByteArray::number(size) + "\r\n\r\n");
+            auto *t = new QTimer(s);
+            auto sent = std::make_shared<qint64>(0);
+            connect(t, &QTimer::timeout, s, [=] {  // a megabyte each second
+                if (*sent >= size) return t->stop();
+                s->write(QByteArray(100000, 'x').left(size - *sent));
+                *sent += 100000;
+            });
+            t->start(100);
+        });
+        QFile f(dir.filePath("releases.json"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(QJsonDocument(QJsonObject{{"stable", QJsonObject{{"version", "45"}, {"date", "20270201"}, {"url", QString("http://127.0.0.1:%1/Duxova-45-20270201-x86_64.iso").arg(server.serverPort())}, {"size", size}, {"sha256", QString(64, '0')}}}}).toJson());
+        f.close();
+        qputenv("LIFTOFF_RELEASES", QUrl::fromLocalFile(f.fileName()).toEncoded());
+        qputenv("LIFTOFF_METERED", "0");
+        Liftoff l;
+        QTRY_VERIFY(l.property("fetched").toDouble() > 0);
+        QCOMPARE(l.property("fetchSpeed").toDouble(), 0.0);  // not yet
+        QTRY_VERIFY(l.property("fetchSpeed").toDouble() > 0);
+        const double speed = l.property("fetchSpeed").toDouble();
+        QVERIFY2(speed > 5e5 && speed < 1.3e6, qPrintable(QString::number(speed)));
+        QCOMPARE(l.property("fetchMinutes").toInt(), 0);
+        l.stopFetch();
+        qputenv("LIFTOFF_METERED", "1");
     }
     void skipsTheCheck()
     {

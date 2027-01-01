@@ -39,6 +39,8 @@ int main(int argc, char *argv[])
                 const QString name = state.section(':', 0, 0), value = state.section(':', 1);
                 if (name == "fetched") {
                     liftoff.setProperty("fetched", value.toDouble());
+                    liftoff.setProperty("fetchMinutes", 6);
+                    liftoff.setProperty("fetchSpeed", 11.4e6);
                 } else if (name.endsWith("full")) {  // the end of a step, and what comes after it
                     const bool over = name == "done-full";
                     liftoff.setProperty("state", over ? "verifying" : "writing");
@@ -51,6 +53,8 @@ int main(int argc, char *argv[])
                     liftoff.setProperty("driveName", "SanDisk Ultra Fit");
                     liftoff.setProperty("code", "K7PM4XQD");
                     liftoff.setProperty("state", name);
+                    liftoff.setProperty("fetchSpeed", 8.2e6);
+                    liftoff.setProperty("fetchMinutes", 11);
                     if (name == "writing") {
                         liftoff.setProperty("speed", 41.3e6);
                         liftoff.setProperty("minutes", 2);
