@@ -49,7 +49,7 @@ Item {
             id: words
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: hero.low ? 26 : 32; topMargin: hero.low ? 24 : 40 }
             spacing: hero.low ? 10 : 14
-            Words { width: parent.width; text: T.t(L.plain ? "plain_title" : "hero"); color: Look.heroInk; weight: 700; font.pixelSize: hero.low ? 30 : 38; lineHeight: 1.02 }
+            Words { width: parent.width; text: T.t(L.plain ? "plain_title" : "hero"); color: Look.heroInk; weight: 700; font.pixelSize: hero.low ? 30 : 36; lineHeight: 1.02 }
             Words { width: parent.width; text: T.t(L.plain ? "plain_more" : L.facts.duxova ? "hero_again" : "hero_more"); color: Look.heroInk; font.pixelSize: hero.low ? 14 : 16; lineHeight: 1.15 }
             // The steps, where the window has the room.
             Column {
