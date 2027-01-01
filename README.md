@@ -24,6 +24,7 @@ podman build -t liftoff-builder -f build.Containerfile .
 podman run --rm --security-opt label=disable -v "$PWD:/src" liftoff-builder /src/engine/get.sh /src/out/engine   # once, 4 minutes
 ./build.sh test
 tests/pictures.sh nl dark        # pictures of every screen, in out/pictures
+linux/rpm.sh                     # a package for Fedora, in out/; install it with `sudo dnf install`
 ```
 
 `releasesUrl` in `src/liftoff.h` is empty until there is a public ISO; `LIFTOFF_RELEASES` overrules it. The format is that
