@@ -97,6 +97,7 @@ private slots:
             {"wifi", QJsonArray{QJsonObject{{"name", QString::fromUtf8("Café")}, {"password", "correct horse"}}}}, {"desktop", QJsonObject{{"wallpaper", QString(3 << 20, 'x')}}}};
         const QString code = Answers::newCode();
         QVERIFY(code != Answers::newCode());
+        QCOMPARE(Answers::newCode(true).size(), 12);
         const QJsonObject sealed = Answers::seal(answers, code);
         QCOMPARE(sealed["system"].toObject(), (QJsonObject{{"language", "nl_NL"}}));
         QVERIFY(!sealed.contains("wifi"));
@@ -157,19 +158,23 @@ private slots:
         QCOMPARE(a["wifi"].toArray().first(), QJsonValue(QJsonObject{{"name", "Home"}, {"security", "wpa"}, {"password", "87654321"}}));
         QCOMPARE(a["screens"].toArray().first(), QJsonValue(QJsonObject{{"id", "GSM7707"}, {"scale", 1.5}}));
         QVERIFY(!a["user"].toObject().contains("password_hash"));
-        l.setPassword("secret");
-        l.setPassphrase("open sesame");
+        l.setProperty("password", "secret");
+        QVERIFY(!a.contains("disk"));
+        l.setProperty("passphrase", "open sesame");
+        QCOMPARE(l.build(false)["disk"].toObject(), (QJsonObject{{"encrypt", true}, {"passphrase", "open sesame"}}));
+        l.set("disk.encrypt", false);
+        QVERIFY(!l.build(false)["disk"].toObject().contains("passphrase"));
         l.set("disk.encrypt", true);
         a = l.build(false);
         QVERIFY(a["user"].toObject()["password_hash"].toString().startsWith("$6$"));
-        QVERIFY(!QJsonDocument(a).toJson().contains("open sesame"));
         a = l.build(true);
         QCOMPARE(a["disk"].toObject()["passphrase"].toString(), "open sesame");
         QVERIFY(!a.contains("wifi") && !a.contains("screens"));
         for (const char *key : {"language", "account", "theme", "hostname", "wifi", "screens"})
             l.take(key, false);
         l.set("disk", {});
-        QCOMPARE(l.build(false), (QJsonObject{{"duxova_answers", 1}, {"made_with", "liftoff"}}));
+        l.setProperty("passphrase", "");
+        QCOMPARE(l.build(false), (QJsonObject{{"duxova_answers", 1}, {"made_with", "liftoff"}, {"desktop", QJsonObject{{"window_manager", "niri"}}}}));
     }
     void picture()
     {
@@ -285,6 +290,24 @@ private slots:
         QTRY_COMPARE(l.property("state").toString(), "done");
         QVERIFY(QFile::exists(dir.filePath("iso/Duxova-45-20270201-x86_64.iso")));
     }
+    void skipsTheCheck()
+    {
+        image(dir.filePath("iso"));
+        engine("if [ \"$1\" = drives ]; then echo '{\"drives\":[{\"device\":\"/dev/sdz\",\"name\":\"Stick\",\"size\":8e9,\"labels\":[]}]}'; exit; fi\n"
+               "echo '{\"step\":\"verifying\",\"part\":0.2}'\nif read -r line; then echo '{\"done\":true}'; else echo '{\"error\":\"x\",\"code\":\"cancelled\"}'; exit 3; fi\n");
+        Liftoff l;
+        QTRY_COMPARE(l.property("drive").toString(), "/dev/sdz");
+        l.start();
+        QTRY_COMPARE(l.property("state").toString(), "verifying");
+        l.skipCheck();
+        QTRY_COMPARE(l.property("state").toString(), "done");
+    }
+    void saysTheMakerOnce()
+    {
+        engine("echo '{\"drives\":[{\"device\":\"/dev/sdz\",\"name\":\"Samsung SAMSUNG Flash\",\"size\":8e9,\"labels\":[]}]}'\n");
+        Liftoff l;
+        QTRY_COMPARE(l.property("drives").toList().value(0).toMap()["name"].toString(), "SAMSUNG Flash");
+    }
     void showsTimeCalmly()
     {
         QCOMPARE(Liftoff::calmMinutes(-1, 170), 3);
@@ -328,6 +351,59 @@ private slots:
         QTRY_VERIFY(!l.property("releases").toMap().isEmpty());
         QCOMPARE(l.property("image").toString(), old);  // what is here is chosen, and nothing is downloaded
         QCOMPARE(l.property("fetched").toDouble(), -1.0);
+    }
+    void updatesItself()
+    {
+        const auto put = [](const QString &path, const QByteArray &data) { QFile f(path); return f.open(QIODevice::WriteOnly) && f.write(data) == data.size(); };
+        const QString app = dir.filePath("Liftoff.AppImage"), fresh = dir.filePath("fresh");
+        QVERIFY(put(fresh, "#!/bin/sh\necho new > \"$0.ran\"\n"));
+        const auto offer = [&](const QString &version, const QByteArray &sum) {
+            put(app, "old");
+            QFile::setPermissions(app, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+            put(dir.filePath("releases.json"), QJsonDocument(QJsonObject{{"liftoff", QJsonObject{{"version", version},
+                {"linux-" + QSysInfo::buildCpuArchitecture(), QJsonObject{{"url", QUrl::fromLocalFile(fresh).toString()}, {"size", bytes(fresh).size()}, {"sha256", QString::fromLatin1(sum)}}}}}}).toJson());
+            qputenv("LIFTOFF_RELEASES", QUrl::fromLocalFile(dir.filePath("releases.json")).toEncoded());
+        };
+        const auto state = [](const Liftoff &l) { return l.property("update").toMap()["state"].toString(); };
+        const QByteArray sum = QCryptographicHash::hash(bytes(fresh), QCryptographicHash::Sha256).toHex();
+        const auto offered = [&] { Liftoff l; QTest::qWait(150); return !l.property("update").toMap().isEmpty(); };
+        offer("99.0", sum);
+        QVERIFY(!offered());  // installed by a package
+        qputenv("APPIMAGE", app.toUtf8());
+        QVERIFY(offered());
+        offer(LIFTOFF_VERSION, sum);
+        QVERIFY(!offered());
+        offer("0.0.9", sum);
+        QVERIFY(!offered());  // never back to an older one
+        offer("99.0", QByteArray(64, '0'));
+        {
+            Liftoff l;
+            QTRY_VERIFY(!l.property("update").toMap().isEmpty());
+            l.fetchUpdate();
+            QTRY_COMPARE(state(l), "failed");
+        }
+        QCOMPARE(bytes(app), "old");
+        QVERIFY(!QFile::exists(app + ".new") && !QFile::exists(app + ".new.part"));
+        offer("99.0", sum);
+        {
+            Liftoff l;
+            QTRY_VERIFY(!l.property("update").toMap().isEmpty());
+            l.fetchUpdate();
+            QTRY_COMPARE(state(l), "ready");
+            QCOMPARE(bytes(app), "old");  // until it closes
+            l.reopen();
+            QCOMPARE(bytes(app), bytes(fresh));
+            QTRY_VERIFY(QFile::exists(app + ".ran"));
+        }
+        offer("99.0", sum);
+        {
+            Liftoff l;
+            QTRY_VERIFY(!l.property("update").toMap().isEmpty());
+            l.fetchUpdate();
+            QTRY_COMPARE(state(l), "ready");
+        }
+        QCOMPARE(bytes(app), bytes(fresh));  // also without opening it again
+        qunsetenv("APPIMAGE");
     }
     void texts()
     {

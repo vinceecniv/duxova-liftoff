@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Make the small fonts in assets/fonts: only the symbols that the screens use, and the letters of our languages.
-# Usage: assets/fonts.sh <folder with GoogleSansFlex.ttf and MaterialSymbolsRounded.ttf>
+# Usage: assets/fonts.sh <folder with GoogleSansFlex.ttf, MaterialSymbolsRounded.ttf and FiraCodeNerdFont-Bold.ttf>
 set -euo pipefail
 cd "$(dirname "$0")/.."; from=$1
 icons=$(grep -rhoE '"[a-z_0-9]{3,}"' qml | tr -d '"' | sort -u)
@@ -28,4 +28,16 @@ font.save("assets/fonts/Symbols.ttf"); print(len(want), "symbols:", *want)
 P
 python3 -m fontTools.subset "$from/GoogleSansFlex.ttf" --unicodes="U+0020-024F,U+0300-036F,U+0400-052F,U+1E00-1EFF,U+2000-206F,U+20A0-20BF,U+2122,U+2190-2193,U+2212,U+00D7" --layout-features='*' --output-file=out/gsf.ttf
 python3 -m fontTools.varLib.instancer -q out/gsf.ttf wdth=100 slnt=0 ROND=60 opsz=18 -o assets/fonts/GoogleSansFlex.ttf; rm out/gsf.ttf
+# For the code of the stick: every letter and digit has a shape of its own. Duxova has the same font.
+python3 - "$from/FiraCodeNerdFont-Bold.ttf" <<'P'
+import sys
+from fontTools import subset
+from fontTools.ttLib import TTFont
+font = TTFont(sys.argv[1]); o = subset.Options(); o.layout_features = []; o.name_IDs = [0, 1, 2, 4, 6, 13, 14]
+s = subset.Subsetter(o); s.populate(text="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"); s.subset(font)
+names = {1: "Liftoff Code", 4: "Liftoff Code Bold", 6: "LiftoffCode-Bold"}
+for n in font["name"].names:
+    if n.nameID in names: n.string = names[n.nameID]
+font.save("assets/fonts/Code.ttf")
+P
 ls -la assets/fonts

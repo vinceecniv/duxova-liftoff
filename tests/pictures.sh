@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Pictures of the screens with an invented computer, in out/pictures. Usage: tests/pictures.sh [language] [theme] [name...]
+# Pictures of the screens with an invented computer, in out/pictures. Usage: [SIZE=1248x1385] tests/pictures.sh [language] [theme] [name...]
 set -euo pipefail
 cd "$(dirname "$0")/.."; language=${1:-nl} theme=${2:-light}; shift 2 || :
 mkdir -p out/pictures
-podman run --rm --security-opt label=disable -v "$PWD:/src" -e LIFTOFF_LANGUAGE="$language" -e LIFTOFF_THEME="$theme" liftoff-builder bash -euc '
-export LC_ALL=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LIFTOFF_COMPUTER=/src/tests/demo/computer.json LIFTOFF_ENGINE=/src/tests/demo/engine LIFTOFF_IMAGES=/tmp/iso LIFTOFF_RELEASES=file:///src/tests/demo/releases.json LIFTOFF_METERED=1
+podman run --rm --security-opt label=disable -v "$PWD:/src" -e LIFTOFF_LANGUAGE="$language" -e LIFTOFF_THEME="$theme" -e LIFTOFF_SIZE="${SIZE:-}" liftoff-builder bash -euc '
+export LC_ALL=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LIFTOFF_COMPUTER=/src/tests/demo/computer.json LIFTOFF_ENGINE=/src/tests/demo/engine LIFTOFF_IMAGES=/tmp/iso LIFTOFF_RELEASES=file:///src/tests/demo/releases.json LIFTOFF_METERED=1 APPIMAGE=/tmp/Liftoff.AppImage
 mkdir -p /tmp/iso; cd /src/out/pictures; o=$1; shift
-all=("simple|" "plain|plain" "account|fine-account" "wifi|fine-wifi" "looks|fine-looks" "screens|fine-screens" "power|fine-power" "install|fine-install" "system|fine-system" "confirm|confirm" "fetching||fetched:0.42" "preparing||preparing:-1" "writing||writing:0.42" "done||done:1" "keys|keys|done:1" "restart|restart|done:1" "failed||failed:removed")
+all=("simple|" "image|image" "plain|plain" "account|fine-account" "wifi|fine-wifi" "looks|fine-looks" "screens|fine-screens" "power|fine-power" "install|fine-install" "system|fine-system" "confirm|confirm" "passwords|confirm-passwords" "passwords-two|confirm-two" "fetching||fetched:0.42" "preparing||preparing:-1" "writing||writing:0.42" "ahead-1|ahead-1|writing:0.6" "ahead-2|ahead-2|writing:0.7" "ahead-3|ahead-3|writing:0.8" "ahead-4|ahead-4|verifying:0.3" "ahead-5|ahead-5|verifying:0.9" "start||writing:0.07" "end||verifying:1" "done||done:1" "keys|keys|done:1" "restart|restart|done:1" "failed||failed:removed")
 for one in "${all[@]}"; do IFS="|" read -r name show state <<< "$one"
   [ $# = 0 ] || [[ " $* " = *" $name "* ]] || continue
   timeout 20 /src/out/app/duxova-liftoff --picture "$o-$name.png" "$show" "$state" 2>&1 | sed "s/^/$name: /" &

@@ -3,7 +3,7 @@ import QtQuick
 
 // The colours and sizes of Duxova, in light and dark.
 QtObject {
-    readonly property bool dark: L.theme ? L.theme === "dark" : Application.styleHints.colorScheme === Qt.Dark
+    readonly property bool dark: L.theme ? L.theme === "dark" : Application.styleHints.colorScheme === Qt.Unknown ? L.answers.settings?.theme === "dark" : Application.styleHints.colorScheme === Qt.Dark
     readonly property color surface: dark ? "#141218" : "#fef7ff"
     readonly property color card: dark ? "#211f26" : "#f3edf7"
     readonly property color raised: dark ? "#2b2930" : "#ece6f0"

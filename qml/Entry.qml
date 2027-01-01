@@ -6,6 +6,7 @@ Rectangle {
     property alias text: input.text
     property alias hint: hint.text
     property bool secret: false
+    property alias shown: eye.shown
     property bool wrong: false
     property string label
     signal edited(string text)

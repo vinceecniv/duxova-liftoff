@@ -5,6 +5,7 @@ Rectangle {
     id: root
     property var options: []
     property var value
+    property int room: 32   // around each text
     signal chosen(var value)
 
     implicitWidth: row.implicitWidth + 8
@@ -21,7 +22,7 @@ Rectangle {
                 id: one
                 required property var modelData
                 readonly property bool on: modelData.value === root.value
-                width: label.implicitWidth + 32
+                width: label.implicitWidth + root.room
                 height: root.height - 8
                 radius: height / 2
                 color: on ? Look.primary : "transparent"

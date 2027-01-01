@@ -16,7 +16,7 @@ part=$(sed -nE 's|^/DEV/[^ ]*[^0-9 ]([0-9]+) :.*TYPE=C12A7328-F81F-11D2-BA4B-00A
 code=""; read -r -t 5 code || :
 note=/sys/firmware/efi/efivars/DuxovaLiftoffCode-3b2f7c64-9a1e-4d0b-8c55-d0c0a7a45001
 if [ -e "$note" ]; then chattr -i "$note"; rm -f "$note"; fi
-if [[ $code =~ ^[2-9A-HJKMNP-Z]{8}$ ]]; then
+if [[ $code =~ ^([2-9A-HJKMNP-Z]{4}){2,3}$ ]]; then
   printf '\x07\0\0\0%s' "$code" > "$note" || echo "the firmware does not keep the code" >&2  # then Duxova asks for it
 fi
 entries() { efibootmgr | sed -n "s/^Boot\([0-9A-Fa-f]\{4\}\)\*\? $label\b.*/\1/p"; }

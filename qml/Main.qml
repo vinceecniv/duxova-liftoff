@@ -14,7 +14,7 @@ C.ApplicationWindow {
     onModeChanged: L.plain = mode === "plain"
     // For the pictures and the tests.
     property string show: ""
-    onShowChanged: { if (show === "plain") mode = show; if (show.startsWith("fine-")) { mode = "fine"; fineView.section = show.slice(5) } if (show === "confirm") confirm.open(); if (show === "keys") work.keys.open(); if (show === "restart") work.restart.open() }
+    onShowChanged: { if (show === "plain") mode = show; if (show.startsWith("fine-")) { mode = "fine"; fineView.section = show.slice(5) } if (show.startsWith("confirm")) confirm.open(); if (show === "confirm-passwords" || show === "confirm-two") confirm.passwords = true; if (show === "confirm-two") confirm.same = false; if (show.startsWith("ahead-")) work.ahead.at = Number(show.slice(6)); if (show === "keys") work.keys.open(); if (show === "restart") work.restart.open() }
 
     function begin() {
         if (L.drive === "image") saveAs.open(); else confirm.open()
@@ -41,7 +41,9 @@ C.ApplicationWindow {
             x: 24; width: parent.width - 48; height: 76
             Image { id: logo; anchors.verticalCenter: parent.verticalCenter; source: Look.dark ? "qrc:/assets/logo-dark.svg" : "qrc:/assets/logo-light.svg"; sourceSize: Qt.size(36, 36) }
             Words { anchors { left: logo.right; leftMargin: 12; verticalCenter: parent.verticalCenter } text: L.name; weight: 650; font.pixelSize: 20 }
+            Update { anchors { right: modes.left; rightMargin: 12; verticalCenter: parent.verticalCenter } }
             Segments {
+                id: modes
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 options: [{ value: "plain", text: T.t("plain") }, { value: "simple", text: T.t("simple") }, { value: "fine", text: T.t("fine") }]
                 value: window.mode

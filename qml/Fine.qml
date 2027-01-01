@@ -93,7 +93,7 @@ Item {
             Card {
                 Line { text: T.t("full_name"); off: "account"; Entry { label: T.t("full_name"); width: 280; text: root.a.user?.full_name ?? ""; onEdited: t => L.set("user.full_name", t || null) } }
                 Line { under: true; text: T.t("account_name"); more: T.t("account_name_more"); Entry { label: T.t("account_name"); width: 280; text: root.a.user?.name ?? ""; wrong: text && !L.goodAccountName(text); onEdited: t => L.set("user.name", t || null) } }
-                Line { under: true; text: T.t("password"); more: T.t("password_more"); Entry { label: T.t("password"); width: 280; secret: true; hint: T.t("later"); onEdited: t => L.setPassword(t) } }
+                Line { under: true; text: T.t("password"); more: T.t("password_more"); Entry { label: T.t("password"); width: 280; secret: true; hint: T.t("later"); text: L.password; onEdited: t => L.password = t } }
             }
             Card {
                 Line {
@@ -141,7 +141,7 @@ Item {
         Column {
             spacing: 14
             Card {
-                Line { text: T.t("theme"); off: "theme"; Segments { options: [{ value: "light", text: T.t("light") }, { value: "dark", text: T.t("dark") }]; value: root.a.settings?.theme; onChosen: v => L.set("settings.theme", v) } }
+                Line { text: T.t("theme"); off: "theme"; Segments { options: [{ value: "light", text: T.t("light") }, { value: "dark", text: T.t("dark") }, { value: "auto", text: T.t("auto") }]; value: root.a.settings?.theme; onChosen: v => L.set("settings.theme", v) } }
                 Line {
                     text: T.t("wallpaper"); off: "wallpaper"
                     Row {
@@ -239,7 +239,7 @@ Item {
             readonly property var encrypt: root.a.disk?.encrypt
             Card {
                 Line { text: T.t("encrypt"); more: T.t("encrypt_more"); Segments { options: [{ value: "", text: T.t("later") }, { value: true, text: T.t("yes") }, { value: false, text: T.t("no") }]; value: installs.encrypt ?? ""; onChosen: v => L.set("disk.encrypt", v === "" ? null : v) } }
-                Line { visible: L.drive === "image" && installs.encrypt === true; text: T.t("passphrase"); more: T.t("passphrase_more"); Entry { label: T.t("passphrase"); width: 260; secret: true; hint: T.t("later"); onEdited: t => L.setPassphrase(t) } }
+                Line { visible: installs.encrypt !== false; text: T.t("passphrase"); more: T.t(L.drive === "image" ? "passphrase_more" : "passphrase_fine"); Entry { label: T.t("passphrase"); width: 260; secret: true; hint: T.t("later"); text: L.passphrase; onEdited: t => L.passphrase = t } }
                 Line { visible: L.drive === "image"; text: T.t("unattended"); more: T.t("unattended_more"); Toggle { label: T.t("unattended"); on: !!root.a.unattended; onToggled: on => { L.set("unattended", on); L.set("disk.erase", on || null) } } }
             }
             Card {

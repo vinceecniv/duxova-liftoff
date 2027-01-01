@@ -50,11 +50,11 @@ QByteArray Answers::pack(const QJsonObject &answers, quint64 size)
     return data.append(qsizetype(size) - data.size(), '\0');
 }
 
-QString Answers::newCode()
+QString Answers::newCode(bool longer)
 {
     static const char letters[] = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
     QString code;
-    while (code.size() < 8)
+    while (code.size() < (longer ? 12 : 8))
         code += QLatin1Char(letters[QRandomGenerator::system()->bounded(int(sizeof letters) - 1)]);
     return code;
 }
@@ -77,7 +77,7 @@ QJsonObject Answers::seal(const QJsonObject &answers, const QString &code)
     auto *out = reinterpret_cast<unsigned char *>(data.data());
     const std::unique_ptr<EVP_CIPHER_CTX, decltype(&EVP_CIPHER_CTX_free)> context(EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free);
     int size = 0, rest = 0;
-    if (code.size() != 8 || !context
+    if (code.size() < 8 || !context
         || EVP_PBE_scrypt(secret.constData(), size_t(secret.size()), bytes(salt), size_t(salt.size()), 1 << 17, 8, 1, 1 << 28, reinterpret_cast<unsigned char *>(key.data()), 32) != 1
         || EVP_EncryptInit_ex(context.get(), EVP_aes_256_gcm(), nullptr, bytes(key), bytes(nonce)) != 1  // a nonce of 12 is its own size
         || EVP_EncryptUpdate(context.get(), nullptr, &size, bytes(about), int(about.size())) != 1

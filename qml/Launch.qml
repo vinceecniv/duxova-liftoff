@@ -8,7 +8,7 @@ Item {
     property bool rocket: true
     readonly property real time: clock.elapsedTime
     readonly property real risen: { const p = Math.min(1, Math.max(0, time - 0.3) / 7); return 1 - Math.pow(1 - p, 3) }
-    readonly property real ground: height - 60
+    readonly property real ground: height - 78
     readonly property real nose: ground - size * 0.9 - risen * (ground - size * 0.9 - height * 0.16)  // the top of the rocket
     readonly property var confetti: {
         const out = [], colors = [Look.primary, ship.flame, Look.dark ? "#efb8c8" : "#7d5260", Look.dark ? "#a8c7fa" : "#4a7bd0", Look.dark ? "#f6d77a" : "#e0a526"]
@@ -20,7 +20,7 @@ Item {
     }
     clip: true
     onVisibleChanged: if (visible) clock.reset()
-    FrameAnimation { id: clock; running: root.visible && elapsedTime < (root.Window.active ? 90 : 9) }  // then it hangs still, and costs nothing
+    FrameAnimation { id: clock; running: root.visible && (root.Window.active || elapsedTime < 120) }  // it flies on for who looks at it, and costs nothing for who does not
 
     component Cloud: Rectangle { property real r; width: 2 * r; height: 2 * r; radius: r }
     component Bank: Item {
@@ -45,11 +45,11 @@ Item {
 
     // Stars that pass by: it keeps going up, also when the rocket stays in the picture.
     Repeater {
-        model: root.rocket ? 16 : 0
+        model: root.rocket ? 26 : 0
         Rectangle {
             required property int index
-            readonly property real speed: 26 + index % 4 * 16
-            width: 3 + index % 3; height: width + root.risen * (6 + index % 4 * 5); radius: width / 2
+            readonly property real speed: 40 + index % 4 * 34
+            width: 3 + index % 3; height: width + root.risen * (8 + index % 4 * 9); radius: width / 2
             x: (index * 0.618 % 1) * root.width; y: (index * 0.377 * root.height + root.time * speed) % (root.height + 40) - 20
             color: Qt.alpha(Look.heroInk, 0.16)
         }
@@ -71,12 +71,20 @@ Item {
     Rocket {
         id: ship
         visible: root.rocket
-        readonly property real sway: 4 * Math.sin(root.time * 0.9) * root.risen
-        width: root.size; rotation: -45 + 2 * Math.sin(root.time * 0.7) * root.risen; transformOrigin: Item.Center
-        x: root.middle - width / 2 + sway; y: root.nose + 5 * Math.sin(root.time * 1.3) * root.risen + (root.risen < 1 ? Math.sin(root.time * 60) * (1 - root.risen) * 1.2 : 0)
+        readonly property real sway: (9 * Math.sin(root.time * 0.8) + 4 * Math.sin(root.time * 1.7)) * root.risen  // as if it floats on the wind
+        width: root.size; rotation: -45 + 3.5 * Math.sin(root.time * 0.8 + 0.9) * root.risen; transformOrigin: Item.Center
+        x: root.middle - width / 2 + sway; y: root.nose + 8 * Math.sin(root.time * 1.1) * root.risen + (root.risen < 1 ? Math.sin(root.time * 60) * (1 - root.risen) * 1.2 : 0)
         body: Look.primary; window: Look.hero
     }
     Bank { color: Look.dark ? "#8570bd" : "#f6efff"; low: 6; seed: 0 }
+    // Where it goes, in the clouds that it left.
+    Image {
+        visible: root.rocket
+        source: Look.dark ? "qrc:/assets/wordmark-dark.svg" : "qrc:/assets/wordmark-light.svg"
+        sourceSize.height: 34
+        x: root.middle - width / 2; y: root.height - height - 20
+        opacity: Math.min(1, Math.max(0, root.time - 1.5))
+    }
     Repeater {
         model: root.time < 7 ? root.confetti : []
         Rectangle {

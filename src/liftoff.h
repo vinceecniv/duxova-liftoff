@@ -15,7 +15,7 @@
 
 // The name is only here and in CMakeLists.txt.
 inline constexpr auto appName = "Duxova Liftoff";
-// The list with the newest versions; empty until the first public ISO.
+// The list with the newest versions, of Duxova and of this app; empty until the first public ISO.
 inline constexpr auto releasesUrl = "";
 
 class Download;
@@ -29,6 +29,8 @@ class Liftoff : public QObject
     Q_PROPERTY(QVariantMap facts READ facts NOTIFY changed)
     Q_PROPERTY(QVariantMap answers READ answers NOTIFY changed)
     Q_PROPERTY(QVariantMap files READ files NOTIFY changed)
+    Q_PROPERTY(QString password MEMBER m_password NOTIFY changed)      // of the account
+    Q_PROPERTY(QString passphrase MEMBER m_passphrase NOTIFY changed)  // of the disk
     Q_PROPERTY(QStringList off MEMBER m_off NOTIFY changed)           // what stays behind
     Q_PROPERTY(bool plain MEMBER m_plain NOTIFY changed)              // a drive without any answers
     Q_PROPERTY(QVariantList drives MEMBER m_drives NOTIFY drivesChanged)
@@ -49,6 +51,7 @@ class Liftoff : public QObject
     Q_PROPERTY(double part MEMBER m_part NOTIFY stateChanged)
     Q_PROPERTY(QString problem MEMBER m_problem NOTIFY stateChanged)
     Q_PROPERTY(QString result MEMBER m_result NOTIFY stateChanged)
+    Q_PROPERTY(QVariantMap update MEMBER m_update NOTIFY changed)     // of this app: version, state ("", busy, ready or failed) and part; empty without one
     Q_PROPERTY(bool canRestart MEMBER m_canRestart CONSTANT)
 
 public:
@@ -71,11 +74,12 @@ public:
     Q_INVOKABLE void fetch(const QString &channel);    // download it already, while somebody looks around
     Q_INVOKABLE void stopFetch();
     Q_INVOKABLE void addImage(const QUrl &file);
-    Q_INVOKABLE void setPassword(const QString &password) { m_password = password; }
-    Q_INVOKABLE void setPassphrase(const QString &passphrase) { m_passphrase = passphrase; }
     Q_INVOKABLE void start(const QUrl &target = {});   // a target only for a virtual machine
     Q_INVOKABLE void cancel();
+    Q_INVOKABLE void skipCheck();                      // what was written is not read back; the answers always are
     Q_INVOKABLE void home();
+    Q_INVOKABLE void fetchUpdate();
+    Q_INVOKABLE void reopen();   // as the new version
     Q_INVOKABLE void startFromDrive();
     Q_INVOKABLE void restart();
     Q_INVOKABLE QString localeName(const QString &code) const;
@@ -99,6 +103,9 @@ private:
     void findDrives();
     void findImages();
     void findReleases();
+    void findUpdate(const QJsonObject &newest);
+    bool useUpdate();
+    static QString self();
     void go(const QString &state, double part = -1);
     void fail(const QString &code);
     void dropDownload();
@@ -115,7 +122,7 @@ private:
     QStringList m_off;
     QVariantList m_drives, m_images;
     QString m_drive, m_image, m_state = "home", m_problem, m_result, m_password, m_passphrase, m_target;
-    QVariantMap m_releases;
+    QVariantMap m_releases, m_update, m_updateFile;
     QString m_driveName, m_made, m_starting, m_code;
     double m_part = -1, m_fetched = -1, m_speed = 0;
     int m_minutes = -1;
@@ -124,6 +131,6 @@ private:
     QTimer m_poll;
     QNetworkAccessManager m_net;
     QProcess *m_writer = nullptr;
-    Download *m_download = nullptr;
+    Download *m_download = nullptr, *m_updating = nullptr;
     std::unique_ptr<QTemporaryFile> m_tail;
 };

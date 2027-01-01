@@ -16,7 +16,9 @@
 #include <QThreadPool>
 #include <QTimeZone>
 #include <QUrl>
+#include <QVersionNumber>
 #include <cmath>
+#include <filesystem>
 #include <utility>
 
 static const QStringList channels = {"stable", "testing"};
@@ -28,6 +30,8 @@ Liftoff::Liftoff(QObject *parent) : QObject(parent)
     m_canStart = m_canRestart && QFile::exists(starter()) && !QStandardPaths::findExecutable("pkexec").isEmpty()
         && !QStandardPaths::findExecutable("efibootmgr", {"/usr/sbin", "/usr/bin", "/sbin"}).isEmpty();
 #endif
+    if (!self().isEmpty())
+        QFile::remove(self() + ".old");  // Windows keeps the running one until it is closed
     m_poll.setInterval(2000);
     connect(&m_poll, &QTimer::timeout, this, &Liftoff::findDrives);
     m_poll.start();
@@ -47,12 +51,14 @@ Liftoff::Liftoff(QObject *parent) : QObject(parent)
 Liftoff::~Liftoff()
 {
     delete m_download;
+    delete m_updating;
     if (m_writer) {
         m_writer->disconnect(this);
         m_writer->closeWriteChannel();
         if (!m_writer->waitForFinished(5000))
             m_writer->kill();
     }
+    useUpdate();  // for the next time
 }
 
 // Next to the engine: the small program that talks to the firmware.
@@ -92,6 +98,11 @@ void Liftoff::look()
             networks.append(order[i]);
         }
         m_answers["wifi"] = networks;
+        // The desktop of Duxova itself, so that nobody needs to know what a window manager is.
+        if (QJsonObject desktop = m_answers["desktop"].toObject(); !desktop.contains("window_manager")) {
+            desktop["window_manager"] = "niri";
+            m_answers["desktop"] = desktop;
+        }
         m_looking = false;
         emit changed();
     };
@@ -221,9 +232,11 @@ QJsonObject Liftoff::build(bool image) const
     if (takes("wallpaper"))
         if (const QString data = Answers::picture(m_files["wallpaper"].toString(), 3840, 8 << 20, false); !data.isEmpty())
             desktop["wallpaper"] = data;
-    // On a stick the installation asks for the passphrase.
-    if (image && disk["encrypt"].toBool() && !m_passphrase.isEmpty())
+    // Who gives a passphrase wants the encryption, unless it is off.
+    if (!m_passphrase.isEmpty() && disk["encrypt"].toBool(true)) {
+        disk["encrypt"] = true;
         disk["passphrase"] = m_passphrase;
+    }
     const auto add = [&out](const char *key, const QJsonObject &value) { if (!value.isEmpty()) out[key] = value; };
     add("system", system); add("user", user); add("desktop", desktop); add("disk", disk); add("settings", settings);
     // A virtual machine has neither the screens nor the Wi-Fi of this computer.
@@ -271,7 +284,13 @@ void Liftoff::findDrives()
     process->setObjectName("drives");
     connect(process, &QProcess::errorOccurred, process, &QObject::deleteLater);
     connect(process, &QProcess::finished, this, [this, process] {
-        const QVariantList found = QJsonDocument::fromJson(process->readAllStandardOutput()).object()["drives"].toArray().toVariantList();
+        QVariantList found = QJsonDocument::fromJson(process->readAllStandardOutput()).object()["drives"].toArray().toVariantList();
+        static const QRegularExpression twice("^(\\S+) (?=\\1\\b)", QRegularExpression::CaseInsensitiveOption);  // many makers put their name in both parts
+        for (QVariant &d : found) {
+            QVariantMap drive = d.toMap();
+            drive["name"] = drive["name"].toString().remove(twice);
+            d = drive;
+        }
         process->setObjectName({});
         process->deleteLater();
         if (found == m_drives)
@@ -335,6 +354,7 @@ void Liftoff::findReleases()
             if ((url.scheme() == "https" || qEnvironmentVariableIsSet("LIFTOFF_RELEASES")) && sum.match(r["sha256"].toString()).hasMatch() && name.match(url.fileName()).hasMatch() && r["size"].toDouble() > 0)
                 m_releases[channel] = r.toVariantMap();
         }
+        findUpdate(all["liftoff"].toObject());
         // What is here already is good to go; otherwise the download starts while somebody looks around.
         if (m_images.isEmpty() && m_releases.contains("stable")) {
             m_image = "stable";
@@ -343,6 +363,81 @@ void Liftoff::findReleases()
         }
         emit changed();
     });
+}
+
+// ---------------------------------------------------------------- a newer version of this app
+
+// The one file that this app is. Nothing when a package installed it: then the system updates it.
+QString Liftoff::self()
+{
+#ifdef Q_OS_WIN
+    return QCoreApplication::applicationFilePath();
+#else
+    return qEnvironmentVariable("APPIMAGE");
+#endif
+}
+
+void Liftoff::findUpdate(const QJsonObject &newest)
+{
+    static const QRegularExpression sum("^[0-9a-f]{64}$"), number("^[0-9]+([.][0-9]+){1,3}$");
+    const QString version = newest["version"].toString();
+    const QJsonObject file = newest[(QSysInfo::kernelType() == "winnt" ? "windows-" : QSysInfo::kernelType() + "-") + QSysInfo::buildCpuArchitecture()].toObject();
+    if (self().isEmpty() || !number.match(version).hasMatch() || QVersionNumber::fromString(version) <= QVersionNumber::fromString(LIFTOFF_VERSION)
+        || (QUrl(file["url"].toString()).scheme() != "https" && !qEnvironmentVariableIsSet("LIFTOFF_RELEASES")) || !sum.match(file["sha256"].toString()).hasMatch() || file["size"].toDouble() <= 0)
+        return;
+    m_updateFile = file.toVariantMap();
+    m_update = {{"version", version}, {"state", ""}, {"part", 0.0}};
+}
+
+void Liftoff::fetchUpdate()
+{
+    if (m_updating || m_update.isEmpty() || m_update["state"] == "ready")
+        return;
+    const auto say = [this](const QString &state, double part) {
+        m_update["state"] = state;
+        m_update["part"] = part;
+        emit changed();
+    };
+    say("busy", 0);
+    m_updating = new Download(QUrl(m_updateFile["url"].toString()), self() + ".new", m_updateFile["size"].toDouble(), m_updateFile["sha256"].toString().toLatin1(), this);
+    connect(m_updating, &Download::progress, this, [say](double part) { say("busy", part); });
+    connect(m_updating, &Download::done, this, [this, say](const QString &problem) {
+        m_updating->disconnect(this);
+        std::exchange(m_updating, nullptr)->deleteLater();
+        say(problem.isEmpty() ? "ready" : "failed", 1);
+    });
+}
+
+// Not earlier than when this one closes: until then its parts belong together.
+bool Liftoff::useUpdate()
+{
+    if (m_update["state"] != "ready")
+        return false;
+    m_update.clear();
+    const QString fresh = self() + ".new";
+    std::error_code error;
+#ifdef Q_OS_WIN
+    std::filesystem::rename(self().toStdU16String(), (self() + ".old").toStdU16String(), error);
+#else
+    QFile::setPermissions(fresh, QFile::permissions(self()));
+#endif
+    if (!error)
+        std::filesystem::rename(fresh.toStdU16String(), self().toStdU16String(), error);  // in one step
+    if (error)
+        QFile::remove(fresh);
+    return !error;
+}
+
+void Liftoff::reopen()
+{
+    if (m_state != "home")
+        return;
+    if (!useUpdate()) {
+        emit changed();
+        return;
+    }
+    QProcess::startDetached(self(), {});
+    QCoreApplication::quit();
 }
 
 void Liftoff::chooseImage(const QString &image)
@@ -512,8 +607,9 @@ void Liftoff::writeDrive(const QString &image)
 {
     const auto place = Answers::place(image);
     // Without answers the place is written too, but empty: an ISO that somebody filled before stays a plain one.
-    m_code = m_plain ? QString() : Answers::newCode();
-    const QJsonObject answers = m_plain ? QJsonObject() : Answers::seal(build(false), m_code);
+    const QJsonObject open = m_plain ? QJsonObject() : build(false);
+    m_code = m_plain ? QString() : Answers::newCode(open["disk"]["passphrase"].isString());
+    const QJsonObject answers = m_plain ? QJsonObject() : Answers::seal(open, m_code);
     if (!m_plain && answers.isEmpty())
         return fail("save");
     const QByteArray data = Answers::pack(answers, place->size);
@@ -612,6 +708,12 @@ void Liftoff::writeImage(const QString &image)
     });
 }
 
+void Liftoff::skipCheck()
+{
+    if (m_writer && m_state == "verifying")
+        m_writer->write("\n");
+}
+
 void Liftoff::cancel()
 {
     m_cancelled = true;
@@ -643,7 +745,8 @@ void Liftoff::startFromDrive()
     };
     connect(process, &QProcess::finished, this, [ended](int code, QProcess::ExitStatus status) { ended(status == QProcess::NormalExit ? code : 1); });
     connect(process, &QProcess::errorOccurred, this, [ended](QProcess::ProcessError error) { if (error == QProcess::FailedToStart) ended(1); });
-    process->start("pkexec", {starter(), m_made});
+    // The system cannot look inside a running AppImage as administrator, so that starts itself again.
+    process->start("pkexec", self().isEmpty() ? QStringList{starter(), m_made} : QStringList{self(), "--start-from-drive", m_made});
     process->write(m_code.toLatin1() + "\n");  // not as an argument: everybody can see those
     process->closeWriteChannel();
 }

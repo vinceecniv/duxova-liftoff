@@ -14,7 +14,7 @@ int main(int argc, char *argv[])
     app.setApplicationDisplayName(appName);
     app.setDesktopFileName("io.github.vinceecniv.DuxovaLiftoff");
     app.setWindowIcon(QIcon(":/assets/icon.svg"));
-    for (const char *font : {":/assets/fonts/GoogleSansFlex.ttf", ":/assets/fonts/Symbols.ttf"})
+    for (const char *font : {":/assets/fonts/GoogleSansFlex.ttf", ":/assets/fonts/Symbols.ttf", ":/assets/fonts/Code.ttf"})
         QFontDatabase::addApplicationFont(font);
 
     Liftoff liftoff;
@@ -29,7 +29,11 @@ int main(int argc, char *argv[])
     const QStringList arguments = app.arguments();
     if (const int at = arguments.indexOf("--picture"); at > 0 && arguments.size() > at + 1 && !engine.rootObjects().isEmpty()) {
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        if (const QStringList size = qEnvironmentVariable("LIFTOFF_SIZE").split('x'); size.size() == 2)
+            window->resize(size[0].toInt(), size[1].toInt());
         QTimer::singleShot(700, window, [=, &liftoff] {
+            if (arguments.value(at + 2) == "image")
+                liftoff.choose("image");
             window->setProperty("show", arguments.value(at + 2));
             if (const QString state = arguments.value(at + 3); !state.isEmpty()) {
                 const QString name = state.section(':', 0, 0), value = state.section(':', 1);

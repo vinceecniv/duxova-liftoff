@@ -9,7 +9,8 @@ code = {"pt": "pt_BR", "zh": "zh_CN"}
 
 
 def action(name, description, key, program):
-    lines = "\n".join(f'    <message{"" if k == "en" else f" xml:lang=\"{code.get(k, k)}\""}>{escape(v)}</message>' for k, v in texts[key].items())
+    language = lambda k: "" if k == "en" else ' xml:lang="' + code.get(k, k) + '"'
+    lines = "\n".join(f"    <message{language(k)}>{escape(v)}</message>" for k, v in texts[key].items())
     return f'''  <action id="io.github.vinceecniv.DuxovaLiftoff.{name}">
     <description>{description}</description>
 {lines}

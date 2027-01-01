@@ -18,18 +18,27 @@ Rectangle {
 
     Rectangle {
         id: where
+        readonly property bool more: L.drive !== "image" && L.drives.length > 1
         anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
         width: Math.min(400, root.width * 0.4); height: 64
         radius: 22
         color: Look.raised
-        Symbol { id: icon; x: 18; anchors.verticalCenter: parent.verticalCenter; icon: L.drive === "image" ? "deployed_code" : "usb"; filled: true; color: L.drive ? Look.primary : Look.soft; font.pixelSize: 28 }
         Column {
-            anchors { left: icon.right; leftMargin: 14; right: arrow.left; verticalCenter: parent.verticalCenter }
+            anchors { left: kind.right; leftMargin: 14; right: parent.right; rightMargin: where.more ? 42 : 12; verticalCenter: parent.verticalCenter }
             Words { width: parent.width; weight: 600; elide: Text.ElideRight; wrapMode: Text.NoWrap; text: L.drive === "image" ? T.t("virtual") : root.chosen ? root.chosen.name : L.drives.length ? T.t("choose_stick") : T.t("insert_stick") }
             Words { width: parent.width; font.pixelSize: 13; color: Look.soft; elide: Text.ElideRight; wrapMode: Text.NoWrap; text: L.drive === "image" ? T.t(L.plain ? "virtual_plain" : "virtual_more") : root.chosen ? [L.sizeText(root.chosen.size), ...root.chosen.labels].join(" · ") : L.drives.length ? "" : T.t("insert_more"); visible: text }
         }
-        Symbol { id: arrow; anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } icon: "expand_less" }
-        Tap { label: T.t("choose_stick"); onPressedOn: menu.open() }
+        Symbol { id: arrow; anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } visible: where.more; icon: "expand_less" }
+        Tap { enabled: where.more; label: T.t("choose_stick"); onPressedOn: menu.open() }
+        // A drive, or a file for a virtual machine. These words are the same in all languages.
+        Segments {
+            id: kind
+            anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
+            color: Look.high; room: 26
+            options: [{ value: "usb", text: "USB" }, { value: "image", text: "ISO" }]
+            value: L.drive === "image" ? "image" : "usb"
+            onChosen: v => { if (v !== value) L.choose(v === "image" ? v : L.drives.length === 1 ? L.drives[0].device : "") }
+        }
 
         C.Popup {
             id: menu
@@ -37,7 +46,7 @@ Rectangle {
             background: Rectangle { radius: 22; color: Look.raised; border.color: Look.line }
             contentItem: Column {
                 Repeater {
-                    model: [...L.drives.map(d => ({ value: d.device, icon: "usb", text: d.name, more: [L.sizeText(d.size), ...d.labels].join(" · ") })), { value: "image", icon: "deployed_code", text: T.t("virtual"), more: T.t(L.plain ? "virtual_plain" : "virtual_more") }]
+                    model: L.drives.map(d => ({ value: d.device, icon: "usb", text: d.name, more: [L.sizeText(d.size), ...d.labels].join(" · ") }))
                     Rectangle {
                         id: line
                         required property var modelData
@@ -66,7 +75,7 @@ Rectangle {
         height: 64
         Tap { radius: 16; label: T.t("choose_iso"); onPressedOn: pick.open() }
         Column {
-            anchors { left: parent.left; leftMargin: 14; right: side.visible ? side.left : parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+            anchors { left: parent.left; leftMargin: 14; right: side.visible ? side.left : open.visible ? open.left : parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
             Words { width: parent.width; elide: Text.ElideRight; wrapMode: Text.NoWrap; weight: 500; text: root.downloads ? "Duxova " + (source.release?.version ?? "") : root.image ? "Duxova " + root.image.version : T.t("choose_iso") }
             Words {
                 width: parent.width; elide: Text.ElideRight; wrapMode: Text.NoWrap; font.pixelSize: 13
@@ -75,11 +84,21 @@ Rectangle {
                     : source.newer ? T.t("newer") : root.image ? T.t("is_here") : T.t("choose_iso_more")
             }
         }
+        // The right one is chosen already; this is for who wants another.
+        Rectangle {
+            id: open
+            anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+            width: 40; height: 40; radius: 20; color: Look.raised
+            visible: !source.busy && (!side.wanted || source.width > 300)
+            Symbol { anchors.centerIn: parent; icon: "folder_open"; font.pixelSize: 22 }
+            Tap { label: T.t("choose_iso"); onPressedOn: pick.open() }
+        }
         Rectangle {
             id: side
-            anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+            readonly property bool wanted: source.busy || root.downloads || !!source.newer
+            anchors { right: open.visible ? open.left : parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
             width: 40; height: 40; radius: 20; color: source.busy ? "transparent" : Look.raised
-            visible: source.busy || root.downloads || !!source.newer
+            visible: wanted
             Ring { anchors.centerIn: parent; width: 48; visible: source.busy; part: L.fetched; line: 3.5; waves: 9; swing: 1.6 }
             Symbol { anchors.centerIn: parent; icon: source.busy ? "close" : "download"; font.pixelSize: 22 }
             Tap { label: T.t(source.busy ? "stop_download" : "download"); onPressedOn: source.busy ? L.stopFetch() : L.fetch(root.downloads ? L.image : "stable") }
@@ -89,7 +108,7 @@ Rectangle {
         id: make
         anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
         large: true
-        icon: "rocket_launch"
+        icon: "liftoff"
         text: L.drive === "image" ? T.t("make_iso") : T.t("make")
         enabled: L.drive && L.image && !L.looking
         onClicked: root.go()

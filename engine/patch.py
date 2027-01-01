@@ -45,6 +45,8 @@ change("downloadthread.cpp", ("    if (_firstBlock)\n    {\n        qDebug() << 
     {
         qDebug() << "Writing first block (which we skipped at first)";
 '''))
+# The quick check by the helper does not listen to "skip"; only the slow one does.
+change("downloadthread.cpp", ("            _onVerifyProgress();\n            return !_cancelled;\n", "            _onVerifyProgress();\n            return !_cancelled && _verifyEnabled;\n"))
 # Imager reports each download to Raspberry Pi. We report nothing to anybody.
 change("imagewriter.cpp", ("static QByteArray telemetryEndpoint()\n{\n", "static QByteArray telemetryEndpoint()\n{\n    return {};\n"))
 change("CMakeLists.txt", ('OUTPUT_NAME "rpi-imager-cli"', 'OUTPUT_NAME "liftoff-engine"'))

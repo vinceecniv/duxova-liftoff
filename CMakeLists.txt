@@ -9,6 +9,7 @@ add_compile_options(-Wall -Wextra)
 
 add_library(core STATIC src/answers.cpp src/computer.cpp src/download.cpp src/download.h src/liftoff.cpp src/texts.cpp src/liftoff.h src/texts.h src/computer_linux.cpp)
 target_include_directories(core PUBLIC src)
+target_compile_definitions(core PUBLIC LIFTOFF_VERSION="${PROJECT_VERSION}")
 find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
 target_link_libraries(core PUBLIC Qt6::Gui Qt6::Network PRIVATE OpenSSL::Crypto)
 

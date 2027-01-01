@@ -3,6 +3,12 @@ import QtQuick
 // One look, one button.
 Item {
     id: root
+
+    // "HP" and "HP EliteDesk", "ASUSTeK COMPUTER INC." and "ASUS TUF": many models start with the make already.
+    function maker(make, model) {
+        return model && make.toLowerCase().startsWith(model.split(" ")[0].toLowerCase()) ? model : [make, model].filter(t => t).join(" ")
+    }
+
     readonly property var a: L.answers
     readonly property var system: a.system ?? {}
     readonly property var taken: (a.wifi ?? []).filter(n => n.take)
@@ -18,7 +24,7 @@ Item {
         { key: "picture", icon: "account_circle", text: T.t("picture"), value: L.files.picture ? T.t("as_now") : "", image: L.files.picture },
         { key: "screens", icon: "desktop_windows", text: T.t("screens"), value: !a.screens?.length ? "" : a.screens.length > 1 ? T.t("screens_same", a.screens.length) : Math.round(a.screens[0].scale * 100) + "%" },
         { key: "power", icon: "bedtime", text: T.t("power"), value: power?.screen_off > 0 ? T.t("screen_after", Math.round(power.screen_off)) : power ? T.t("screen_never") : "" },
-        { key: "theme", icon: a.settings?.theme === "dark" ? "dark_mode" : "light_mode", text: T.t("theme"), value: a.settings?.theme ? T.t(a.settings.theme) : "" }
+        { key: "theme", icon: ({ dark: "dark_mode", auto: "routine" })[a.settings?.theme] ?? "light_mode", text: T.t("theme"), value: a.settings?.theme ? T.t(a.settings.theme) : "" }
     ].filter(t => t.value)
 
     Rectangle {
@@ -56,11 +62,12 @@ Item {
                 id: facts
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16; leftMargin: 20 }
                 spacing: 8
-                Words { width: parent.width; text: [L.facts.vendor, L.facts.product].filter(t => t).join(" ") || T.t("this_computer"); weight: 600; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+                Words { width: parent.width; text: root.maker(L.facts.vendor ?? "", L.facts.product ?? "") || T.t("this_computer"); weight: 600; elide: Text.ElideRight; wrapMode: Text.NoWrap }
                 Row {
                     spacing: 8; width: parent.width
-                    Symbol { id: mark; icon: root.fits ? "check_circle" : "warning"; filled: true; font.pixelSize: 20; color: root.fits ? Look.primary : Look.error }
+                    Symbol { y: Math.round((verdict.height / Math.max(1, verdict.lineCount) - height) / 2); icon: root.fits ? "check_circle" : "warning"; filled: true; font.pixelSize: 20; color: root.fits ? Look.primary : Look.error }
                     Words {
+                        id: verdict  // the symbol is in the middle of its first line
                         width: parent.width - 28; font.pixelSize: 14; color: Look.soft
                         text: L.facts.x86_64 === false ? T.t("no_cpu") : L.facts.uefi === false ? T.t("no_uefi") : L.facts.memory < 3.5e9 ? T.t("no_memory") : T.t("fits")
                     }

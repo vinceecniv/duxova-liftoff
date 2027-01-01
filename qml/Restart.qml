@@ -18,7 +18,8 @@ C.Popup {
     onOpened: no.forceActiveFocus()
     contentItem: Column {
         spacing: 16
-        Symbol { icon: root.failed ? "warning" : "rocket_launch"; filled: true; color: root.failed ? Look.error : Look.primary; font.pixelSize: 36 }
+        Symbol { visible: root.failed; icon: "warning"; filled: true; color: Look.error; font.pixelSize: 36 }
+        Rocket { visible: !root.failed; single: true; width: 40 }
         Words { width: parent.width; text: T.t(root.failed ? "start_failed" : "start_title"); weight: 650; font.pixelSize: 24 }
         Words { width: parent.width; color: Look.soft; text: T.t(root.failed ? "start_failed_more" : "start_more") }
         Row {

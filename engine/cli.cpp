@@ -154,7 +154,10 @@ int Cli::run()
     _imageWriter->setEjectEnabled(true);
 
     std::thread([this] {
-        while (getchar() != EOF) { }
+        // A line skips the check of what was written; the end of the input stops everything.
+        for (int c = getchar(); c != EOF; c = getchar())
+            if (c == '\n')
+                QMetaObject::invokeMethod(_imageWriter, [this] { _imageWriter->skipCurrentVerification(); }, Qt::QueuedConnection);
         QMetaObject::invokeMethod(_imageWriter, [this] { _imageWriter->cancelWrite(); }, Qt::QueuedConnection);
     }).detach();
     QTimer::singleShot(1, _imageWriter, &ImageWriter::startWrite);

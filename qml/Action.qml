@@ -21,7 +21,8 @@ Rectangle {
         id: row
         anchors.centerIn: parent
         spacing: 10
-        Symbol { visible: root.icon; icon: root.icon; color: root.ink; filled: true; font.pixelSize: root.large ? 26 : 20; anchors.verticalCenter: parent.verticalCenter }
+        Rocket { visible: root.icon === "liftoff"; single: true; width: root.large ? 26 : 21; body: root.ink; anchors.verticalCenter: parent.verticalCenter }
+        Symbol { visible: root.icon && root.icon !== "liftoff"; icon: root.icon; color: root.ink; filled: true; font.pixelSize: root.large ? 26 : 20; anchors.verticalCenter: parent.verticalCenter }
         Words { text: root.text; color: root.ink; weight: 600; font.pixelSize: root.large ? 18 : 15; wrapMode: Text.NoWrap; anchors.verticalCenter: parent.verticalCenter }
     }
     Tap { id: tap; ink: root.ink; label: root.text; onPressedOn: root.clicked() }

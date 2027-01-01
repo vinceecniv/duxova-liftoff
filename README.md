@@ -5,7 +5,7 @@ now, and makes a USB drive with Duxova that already knows your language, keyboar
 energy settings. You choose what comes along. It also makes an ISO with your choices for a virtual machine.
 
 Nothing of this leaves your computer: the choices go only to your drive. They are encrypted there, with a code that only you
-get to see (scrypt and AES-256-GCM). An ISO for a virtual machine is not encrypted, because it installs without questions.
+get to see (scrypt and AES-256-GCM), just as the passwords that you may choose in advance. An ISO for a virtual machine is not encrypted, because it installs without questions.
 
 State on 1 January 2027: works on Linux, not released. Windows comes next, macOS later.
 
@@ -24,13 +24,16 @@ podman build -t liftoff-builder -f build.Containerfile .
 podman run --rm --security-opt label=disable -v "$PWD:/src" liftoff-builder /src/engine/get.sh /src/out/engine   # once, 4 minutes
 ./build.sh test
 tests/pictures.sh nl dark        # pictures of every screen, in out/pictures
-linux/rpm.sh                     # a package for Fedora, in out/; install it with `sudo dnf install`
+linux/appimage.sh                # one file that runs on every Linux without an installation, in out/
+tests/distros.sh                 # start that file on six distributions
+linux/rpm.sh                     # a package for Fedora, for our own tests
 ```
 
 `releasesUrl` in `src/liftoff.h` is empty until there is a public ISO; `LIFTOFF_RELEASES` overrules it. The format is that
-of `tests/demo/releases.json`.
+of `tests/demo/releases.json`. Its key `liftoff` is the version of the app itself: at the start the AppImage looks there, offers
+a newer one, downloads it next to itself, checks the SHA-256 and takes its own place when it closes.
 
 ## Licences
 
 The app is MIT. The engine is Raspberry Pi Imager, © Raspberry Pi Ltd, Apache-2.0, with our changes in `engine/`. This
-project is not connected to Raspberry Pi Ltd. Google Sans Flex is OFL 1.1, Material Symbols Apache-2.0. See `LICENSES/`.
+project is not connected to Raspberry Pi Ltd. Google Sans Flex and Fira Code are OFL 1.1, Material Symbols Apache-2.0. See `LICENSES/`.

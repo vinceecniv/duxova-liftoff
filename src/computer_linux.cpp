@@ -211,15 +211,14 @@ QJsonObject Computer::look()
     QString wallpaper, theme, clock;
     if (!dux.isEmpty() || !duxState.isEmpty()) {
         wallpaper = duxState["wallpaperPath"].toString();
-        if (duxState.contains("isLightMode"))
-            theme = duxState["isLightMode"].toBool() ? "light" : "dark";
+        theme = duxState["themeModeAutoEnabled"].toBool() ? "auto" : duxState["isLightMode"].toBool() ? "light" : "dark";  // dark is what it starts with, and then it says nothing
         clock = dux["clockFormat"].toString();
     } else if (gnomeLike) {
         theme = gnome("org.gnome.desktop.interface", "color-scheme") == "prefer-dark" ? "dark" : "light";
         wallpaper = gnome("org.gnome.desktop.background", theme == "dark" ? "picture-uri-dark" : "picture-uri");
         clock = gnome("org.gnome.desktop.interface", "clock-format");
     } else if (desktop.contains("KDE")) {
-        theme = kde("kdeglobals", "[General]", "ColorScheme").contains("Dark") ? "dark" : "light";
+        theme = kde("kdeglobals", "[KDE]", "AutomaticLookAndFeel") == "true" ? "auto" : kde("kdeglobals", "[General]", "ColorScheme").contains("Dark") ? "dark" : "light";
         static const QRegularExpression image("\\nImage=([^\\n]+)");
         wallpaper = image.match(QString::fromUtf8(slurp(config("plasma-org.kde.plasma.desktop-appletsrc")))).captured(1);
     }
