@@ -107,14 +107,16 @@ Rectangle {
         readonly property real side: Math.max(28, (root.width - 940) * 0.3)
         readonly property real air: Math.min(1, Math.max(0, (root.height - 660) / 200))  // more room between things where the window has it
         readonly property real edge: 28 + 12 * air
-        anchors.verticalCenter: parent.verticalCenter
+        readonly property real free: 64  // above it, for the buttons of the window
+        anchors { verticalCenter: parent.verticalCenter; verticalCenterOffset: Math.max(0, free - (root.height - height * fit) / 2) }
+        readonly property real fit: Math.min(1, (root.height - 12 - free) / height)  // long languages in a low window
         x: root.done ? root.width - width - side : (root.width - width) / 2  // room for the rocket
         width: root.done ? Math.min(560 + 50 * air, Math.max(560, root.width * 0.55)) : 600; height: over.height + 2 * edge
         transformOrigin: Item.Right
         radius: 36
         color: Look.surface
         visible: root.done || root.failed
-        scale: Math.min(1, (root.height - 24) / height) * (visible ? 1 : 0.94)  // long languages in a low window
+        scale: fit * (visible ? 1 : 0.94)
         Behavior on scale { NumberAnimation { duration: Look.calm; easing.type: Easing.OutBack } }
         Column {
             id: over

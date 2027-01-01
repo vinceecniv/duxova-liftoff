@@ -18,13 +18,13 @@ Item {
         Shape {
             x: -128; y: -128; width: 256; height: 256; scale: 0.64 * root.unit
             preferredRendererType: Shape.CurveRenderer
-            ShapePath { strokeWidth: -1; fillColor: root.body; fillRule: ShapePath.OddEvenFill; PathSvg { path: "M68 28H126C182 28 228 72 228 128S182 228 126 228H68A40 40 0 0 1 28 188V68A40 40 0 0 1 68 28Z" + (root.single ? star.path : "") } }
+            ShapePath { strokeWidth: -1; fillColor: root.body; fillRule: ShapePath.OddEvenFill; PathSvg { path: "M68 28H126C182 28 228 72 228 128S182 228 126 228H68A40 40 0 0 1 28 188V68A40 40 0 0 1 68 28Z" + (root.single ? Look.star : "") } }
         }
         Shape {
             visible: !root.single
             x: -128; y: -128; width: 256; height: 256; scale: 0.64 * root.unit
             preferredRendererType: Shape.CurveRenderer
-            ShapePath { strokeWidth: -1; fillColor: root.window; PathSvg { id: star; path: "M118.54 71.27A8 8 0 0 1 133.46 71.27L144.66 100.20A16 16 0 0 0 153.80 109.34L182.73 120.54A8 8 0 0 1 182.73 135.46L153.80 146.66A16 16 0 0 0 144.66 155.80L133.46 184.73A8 8 0 0 1 118.54 184.73L107.34 155.80A16 16 0 0 0 98.20 146.66L69.27 135.46A8 8 0 0 1 69.27 120.54L98.20 109.34A16 16 0 0 0 107.34 100.20Z" } }
+            ShapePath { strokeWidth: -1; fillColor: root.window; PathSvg { path: Look.star } }
         }
         Repeater {
             model: [[-38, 28], [0, 58], [38, 28]]

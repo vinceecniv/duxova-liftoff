@@ -59,16 +59,16 @@ Item {
             readonly property int round: Math.floor(way / (root.height + 60))
             // Two rhythms that never fit together, so no star repeats itself and no two do the same.
             readonly property real glow: { const s = 0.5 + 0.3 * Math.sin(root.time * pace + shift) + 0.2 * Math.sin(root.time * pace * 2.73 + shift * 1.9); return s * s }
-            width: 20; height: 20
-            x: some(7 + round) * root.width - 10;  // another place each time, so no group comes back
-            y: way % (root.height + 60) - 40
-            scale: (0.28 + 0.92 * near) * (0.75 + 0.35 * glow)
+            width: 256; height: 256
+            x: some(7 + round) * root.width - 128;  // another place each time, so no group comes back
+            y: way % (root.height + 60) - 30 - 128
+            scale: (7 + 17 * near) / 114 * (0.8 + 0.3 * glow)
             rotation: 12 * Math.sin(root.time * 0.3 + shift)
             opacity: 0.12 + 0.78 * glow
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
                 strokeWidth: -1; fillColor: Look.dark ? "#f3eaff" : Look.primary
-                PathSvg { path: "M10 0Q11.3 8.7 20 10Q11.3 11.3 10 20Q8.7 11.3 0 10Q8.7 8.7 10 0Z" }
+                PathSvg { path: Look.star }
             }
         }
     }

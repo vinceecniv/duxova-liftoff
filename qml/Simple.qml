@@ -143,16 +143,29 @@ Item {
             id: grid
             visible: !L.plain
             anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: wide.visible ? wide.top : parent.bottom; topMargin: 16; bottomMargin: wide.visible ? 12 : 0 }
-            columns: width > 560 ? 3 : 2
             spacing: 12
-            readonly property int rows_: Math.max(3, Math.ceil(root.tiles.length / columns))
+            // A large window gets more of them beside each other, not wider ones, and the last row as full as it can be.
+            readonly property int most: Math.floor((width + 12) / 282)
+            readonly property bool large: most > 3
+            readonly property var all: large ? [...root.tiles, ...root.wides] : root.tiles
+            columns: {
+                if (!large) return width > 560 ? 3 : 2
+                if (all.length <= most) return Math.max(1, all.length)
+                let best = most, full = 0
+                for (let n = most; n > 3 && (width + 12) / n - 12 <= 400; n--) {
+                    const last = (all.length % n || n) / n
+                    if (last > full) { best = n; full = last }
+                }
+                return best
+            }
+            readonly property int rows_: Math.max(3, Math.ceil(all.length / columns))
             opacity: L.looking ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: Look.calm } }
             Repeater {
-                model: root.tiles
+                model: grid.all
                 Tile {
                     required property var modelData
-                    width: (grid.width - (grid.columns - 1) * 12) / grid.columns
+                    width: Math.min(400, (grid.width - (grid.columns - 1) * 12) / grid.columns)
                     height: Math.min(168, (grid.height - (grid.rows_ - 1) * 12) / grid.rows_)
                     what: modelData
                     on: !L.off.includes(modelData.key)
@@ -164,7 +177,7 @@ Item {
             id: wide
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             height: 64; spacing: 12
-            visible: !L.plain && root.wides.length > 0
+            visible: !L.plain && root.wides.length > 0 && !grid.large
             opacity: grid.opacity
             Repeater {
                 model: root.wides

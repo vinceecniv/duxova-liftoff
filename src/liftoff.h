@@ -53,6 +53,8 @@ class Liftoff : public QObject
     Q_PROPERTY(QString result MEMBER m_result NOTIFY stateChanged)
     Q_PROPERTY(QVariantMap update MEMBER m_update NOTIFY changed)     // of this app: version, state ("", busy, ready or failed) and part; empty without one
     Q_PROPERTY(bool canRestart MEMBER m_canRestart CONSTANT)
+    Q_PROPERTY(QString version MEMBER m_version CONSTANT)             // of this app
+    Q_PROPERTY(bool tiling READ tiling CONSTANT)                      // the desktop puts windows side by side, with its own edge around them
 
 public:
     explicit Liftoff(QObject *parent = nullptr);
@@ -84,6 +86,7 @@ public:
     Q_INVOKABLE void restart();
     Q_INVOKABLE QString localeName(const QString &code) const;
     QVariantList bootKeys() const;
+    bool tiling() const;
     static int calmMinutes(int shown, double seconds);  // what to show next, without going back and forth
     Q_INVOKABLE QString sizeText(double bytes, int decimals = 1) const;
     Q_INVOKABLE QStringList languages() const;
@@ -117,6 +120,7 @@ private:
     QString starter() const;
 
     bool m_looking = true, m_canRestart = false, m_canStart = false, m_plain = false;
+    QString m_version = LIFTOFF_VERSION;
     std::atomic<bool> m_cancelled = false;  // also read while copying
     QJsonObject m_facts, m_answers, m_files;
     QStringList m_off;

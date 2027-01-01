@@ -4264,5 +4264,41 @@
   "ja": "土台は信頼できる Fedora Linux。その上で Niri が、最新の表示技術 Wayland を使ってウィンドウを画面に映します。Dux Shell がそれを完全なデスクトップに仕上げます。",
   "ko": "탄탄한 바탕은 Fedora Linux입니다. 그 위에서 Niri가 최신 화면 표시 기술인 Wayland로 창을 보여 줍니다. Dux Shell이 이를 완전한 데스크톱으로 만듭니다.",
   "zh": "Fedora Linux 是稳固的基础。在它之上，Niri 通过现代显示技术 Wayland 把窗口呈现在屏幕上。Dux Shell 让它成为完整的桌面。"
+ },
+ "maximize": {
+  "en": "Maximize",
+  "nl": "Maximaliseren",
+  "de": "Maximieren",
+  "fr": "Agrandir",
+  "es": "Maximizar",
+  "it": "Ingrandisci",
+  "pt": "Maximizar",
+  "pl": "Maksymalizuj",
+  "ru": "Развернуть",
+  "uk": "Розгорнути",
+  "sv": "Maximera",
+  "hu": "Teljes méret",
+  "vi": "Phóng to",
+  "ja": "最大化",
+  "ko": "최대화",
+  "zh": "最大化"
+ },
+ "restore": {
+  "en": "Restore",
+  "nl": "Vorig formaat",
+  "de": "Wiederherstellen",
+  "fr": "Rétablir",
+  "es": "Restaurar",
+  "it": "Ripristina",
+  "pt": "Restaurar",
+  "pl": "Przywróć",
+  "ru": "Восстановить",
+  "uk": "Відновити",
+  "sv": "Återställ",
+  "hu": "Előző méret",
+  "vi": "Khôi phục",
+  "ja": "元のサイズに戻す",
+  "ko": "이전 크기로",
+  "zh": "还原"
  }
 }

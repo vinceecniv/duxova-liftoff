@@ -20,11 +20,18 @@ QtObject {
     readonly property color pink: dark ? "#633b48" : "#ffd8e4"
     readonly property color error: dark ? "#f2b8b5" : "#b3261e"
     readonly property color errorInk: dark ? "#601410" : "#ffffff"
+    readonly property string star: "M118.54 71.27A8 8 0 0 1 133.46 71.27L144.66 100.20A16 16 0 0 0 153.80 109.34L182.73 120.54A8 8 0 0 1 182.73 135.46L153.80 146.66A16 16 0 0 0 144.66 155.80L133.46 184.73A8 8 0 0 1 118.54 184.73L107.34 155.80A16 16 0 0 0 98.20 146.66L69.27 135.46A8 8 0 0 1 69.27 120.54L98.20 109.34A16 16 0 0 0 107.34 100.20Z"  // of the logo, 114 wide around 128, 128
+    // For what stands beside each other in a list, as in the settings of Dux: [behind, the symbol]
+    readonly property var accents: dark
+        ? ({ purple: ["#4f378b", "#eaddff"], pink: ["#6b3458", "#ffd8ee"], green: ["#1f4f3a", "#b9efd0"], yellow: ["#5a4300", "#ffdf9e"], orange: ["#71361f", "#ffdbcf"], blue: ["#2f4578", "#dae2ff"], teal: ["#004f56", "#a6eef7"] })
+        : ({ purple: ["#ddd2f2", "#664f9f"], pink: ["#edcee9", "#844687"], green: ["#bedfcb", "#006b49"], yellow: ["#f3d2a8", "#805400"], orange: ["#ffccb9", "#974622"], blue: ["#d1d6f4", "#4459a4"], teal: ["#bbdde4", "#006773"] })
     readonly property string font: "Google Sans Flex"
     readonly property int quick: 160
     // A warning and no refusal: the choice is that of the user. The installer and the Duxova app have the same rule.
     function weak(text) { return text.length > 0 && (text.length < 8 || (/^\d+$/.test(text) && text.length < 12) || new Set(text).size < 4) }
     readonly property int calm: 320
+    // What happens with a thing that does not come along.
+    function without(key) { return T.t(["language", "keyboard", "account"].includes(key) ? "off_asked" : key === "wifi" ? "off_later" : "off_default") }
     // Duxova speaks every language, Dux Shell not yet. Who chose its language knows already.
     function shellNotice(answers) {
         const language = answers.dux_shell?.session?.locale || answers.system?.language, part = language && !L.off.includes("language") ? T.shell(language) : 100

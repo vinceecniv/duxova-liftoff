@@ -8,6 +8,7 @@ C.ApplicationWindow {
     minimumWidth: 940; minimumHeight: 660
     visible: true
     title: L.name
+    flags: Qt.Window | Qt.FramelessWindowHint  // the title bar is ours, on every system
     color: Look.surface
 
     property string mode: "simple"  // plain, simple or fine
@@ -29,6 +30,8 @@ C.ApplicationWindow {
         onAccepted: L.start(selectedFile)
     }
 
+    // Under everything, so only the empty part of the top moves the window.
+    MouseArea { width: parent.width; height: 76; onPressed: window.startSystemMove(); onDoubleClicked: frame.turn() }
     Item {
         anchors.fill: parent
         visible: opacity > 0
@@ -40,11 +43,12 @@ C.ApplicationWindow {
             id: top
             x: 24; width: parent.width - 48; height: 76
             Image { id: logo; anchors.verticalCenter: parent.verticalCenter; source: Look.dark ? "qrc:/assets/logo-dark.svg" : "qrc:/assets/logo-light.svg"; sourceSize: Qt.size(36, 36) }
-            Words { anchors { left: logo.right; leftMargin: 12; verticalCenter: parent.verticalCenter } text: L.name; weight: 650; font.pixelSize: 20 }
-            Update { anchors { right: modes.left; rightMargin: 12; verticalCenter: parent.verticalCenter } }
+            Words { id: name; anchors { left: logo.right; leftMargin: 12; verticalCenter: parent.verticalCenter } text: L.name; weight: 650; font.pixelSize: 20; visible: x + implicitWidth + 16 < (update.visible ? update.x : modes.x) }
+            Words { anchors { left: name.right; leftMargin: 8; baseline: name.baseline } text: L.version; color: Look.soft; font.pixelSize: 13; visible: name.visible && x + implicitWidth + 16 < (update.visible ? update.x : modes.x) }
+            Update { id: update; anchors { right: modes.left; rightMargin: 12; verticalCenter: parent.verticalCenter } }
             Segments {
                 id: modes
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                anchors { right: parent.right; rightMargin: frame.room; verticalCenter: parent.verticalCenter }
                 options: [{ value: "plain", text: T.t("plain") }, { value: "simple", text: T.t("simple") }, { value: "fine", text: T.t("fine") }]
                 value: window.mode
                 onChosen: value => window.mode = value
@@ -60,6 +64,7 @@ C.ApplicationWindow {
             id: fineView
             anchors { left: parent.left; right: parent.right; top: top.bottom; bottom: bar.top; leftMargin: 24; rightMargin: 24; bottomMargin: 16 }
             visible: window.mode === "fine"
+            tiles: [...simpleView.tiles, ...simpleView.wides]
         }
         Bar {
             id: bar
@@ -75,6 +80,7 @@ C.ApplicationWindow {
         enabled: L.state !== "home"
         Behavior on opacity { NumberAnimation { duration: Look.calm } }
     }
+    Frame { id: frame; anchors.fill: parent; window: window; ink: L.state === "home" ? Look.soft : Look.heroInk }
     Confirm { id: confirm }
 
     onClosing: close => { if (["writing", "verifying", "downloading", "preparing"].includes(L.state)) { close.accepted = false; L.cancel() } }

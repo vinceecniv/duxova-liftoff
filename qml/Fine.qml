@@ -8,8 +8,12 @@ Item {
     property string section: "system"
     readonly property var a: L.answers
     readonly property var sections: [
-        { key: "system", icon: "language" }, { key: "account", icon: "person" }, { key: "wifi", icon: "wifi" },
-        { key: "looks", icon: "palette" }, { key: "screens", icon: "desktop_windows" }, { key: "power", icon: "bedtime" }, { key: "extras", icon: "extension" }, { key: "install", icon: "hard_drive" }]
+        { key: "system", icon: "language", accent: "blue", from: "language" }, { key: "account", icon: "person", accent: "purple", from: "account" }, { key: "wifi", icon: "wifi", accent: "teal", from: "wifi" },
+        { key: "looks", icon: "palette", accent: "pink", from: "theme" }, { key: "screens", icon: "desktop_windows", accent: "blue", from: "screens" }, { key: "power", icon: "bedtime", accent: "yellow", from: "power" },
+        { key: "extras", icon: "extension", accent: "green", from: "extras" }, { key: "install", icon: "hard_drive", accent: "orange" }]
+    property var tiles: []  // of the simple page: what is there of each thing
+    readonly property string version: { const v = L.releases[L.image]?.version ?? L.images.find(i => i.path === L.image)?.version; return v ? "Duxova " + v : "" }
+    function chosen(key) { return L.off.includes(key) ? Look.without(key) : tiles.find(t => t.key === key)?.value ?? "" }
     readonly property var times: [0, 1, 2, 3, 5, 10, 15, 20, 30, 60, 90, 120, 180].map(m => ({ value: m, text: m ? T.t("minutes", m) : T.t("never") }))
 
     function near(minutes) { return minutes > 0 ? times.slice(1).reduce((b, t) => Math.abs(t.value - minutes) < Math.abs(b.value - minutes) ? t : b).value : 0 }
@@ -42,20 +46,40 @@ Item {
         Column { id: inside; y: 6; width: parent.width }
     }
 
+    // As in the settings of Dux Shell and the app of Duxova; the second line says what is chosen.
     Column {
         id: rail
-        width: 220; spacing: 4
+        width: root.width > 1000 ? 288 : 250; spacing: 2
         Repeater {
+            id: tabs
             model: root.sections
             Rectangle {
                 id: tab
                 required property var modelData
+                required property int index
                 readonly property bool on: root.section === modelData.key
-                width: rail.width; height: 50; radius: 25
-                color: on ? Look.tint : "transparent"
-                Symbol { id: mark; x: 18; anchors.verticalCenter: parent.verticalCenter; icon: tab.modelData.icon; filled: tab.on; color: tab.on ? Look.tintInk : Look.soft }
-                Words { anchors { left: mark.right; leftMargin: 14; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } text: T.t("part_" + tab.modelData.key); weight: tab.on ? 650 : 500; color: tab.on ? Look.tintInk : Look.soft; elide: Text.ElideRight; wrapMode: Text.NoWrap }
-                Tap { label: T.t("part_" + tab.modelData.key); Accessible.role: Accessible.PageTab; onPressedOn: root.section = tab.modelData.key }
+                readonly property var pair: Look.accents[modelData.accent]
+                readonly property string hint: modelData.from ? root.chosen(modelData.from) : root.version
+                property real high: on || index === 0 ? 22 : 5
+                property real low: on || index === root.sections.length - 1 ? 22 : 5
+                width: rail.width; height: Math.min(58, (root.height - 2 * (root.sections.length - 1)) / root.sections.length)
+                topLeftRadius: high; topRightRadius: high; bottomLeftRadius: low; bottomRightRadius: low
+                color: on ? Look.tint : Look.card
+                Behavior on high { NumberAnimation { duration: Look.quick; easing.type: Easing.OutCubic } }
+                Behavior on low { NumberAnimation { duration: Look.quick; easing.type: Easing.OutCubic } }
+                Behavior on color { ColorAnimation { duration: Look.quick } }
+                Rectangle {
+                    id: badge
+                    x: 16; anchors.verticalCenter: parent.verticalCenter; width: 36; height: 36; radius: 18; color: tab.pair[0]
+                    Symbol { anchors.centerIn: parent; icon: tab.modelData.icon; filled: tab.on; font.pixelSize: 20; color: tab.pair[1] }
+                }
+                Column {
+                    anchors { left: badge.right; leftMargin: 12; right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                    spacing: 1
+                    Words { width: parent.width; text: T.t("part_" + tab.modelData.key); weight: 550; font.pixelSize: 15; color: tab.on ? Look.tintInk : Look.text; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+                    Words { width: parent.width; visible: text; text: tab.hint; font.pixelSize: 13; color: tab.on ? Look.tintInk : Look.soft; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+                }
+                Tap { radius: Math.max(tab.high, tab.low); label: T.t("part_" + tab.modelData.key); Accessible.role: Accessible.PageTab; onPressedOn: root.section = tab.modelData.key }
             }
         }
     }

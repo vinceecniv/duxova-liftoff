@@ -180,6 +180,13 @@ QString Liftoff::localeName(const QString &code) const
 
 QVariantList Liftoff::bootKeys() const { return Computer::bootKeys(); }
 
+bool Liftoff::tiling() const
+{
+    static const QStringList known{"niri", "hyprland", "sway", "mango", "scroll", "miracle-wm", "river", "umbriel"};
+    const QStringList names = qEnvironmentVariable("XDG_CURRENT_DESKTOP").toLower().split(QChar(':'));
+    return std::any_of(names.begin(), names.end(), [](const QString &name) { return known.contains(name); });
+}
+
 int Liftoff::calmMinutes(int shown, double seconds)
 {
     const int now = seconds < 55 ? 0 : int(std::ceil(seconds / 60));
