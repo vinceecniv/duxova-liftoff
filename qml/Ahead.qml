@@ -7,11 +7,11 @@ Rectangle {
     readonly property var all: [
         { name: "brave", icon: "favorite" }, { name: "files", icon: "drive_file_move" }, { name: "try", icon: "explore" },
         { name: "space", icon: "search" }, { name: "strip", icon: "view_column" }, { name: "colors", icon: "palette" },
-        { name: "overview", icon: "grid_view" }, { name: "apps", icon: "apps" }, { name: "shell", icon: "dashboard" },
+        { name: "overview", icon: "grid_view" }, { name: "apps", icon: "apps" }, { name: "shell", icon: "dashboard" }, { name: "layers", icon: "layers" },
         { name: "undo", icon: "history" }, { name: "clipboard", icon: "content_paste" }, { name: "games", icon: "sports_esports" }
     ].filter(s => s.name !== "files" || L.drive !== "image")
     readonly property var now: all[at % all.length]
-    width: 440; height: 400; radius: 36
+    width: 440; height: 416; radius: 36
     color: Look.surface
 
     function turn(to) {

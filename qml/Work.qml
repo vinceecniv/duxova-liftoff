@@ -4,9 +4,23 @@ import QtQuick
 Rectangle {
     id: root
     color: Look.hero
-    readonly property bool done: L.state === "done"
-    readonly property bool failed: L.state === "failed"
-    readonly property bool measured: L.part >= 0
+    // What is shown. A step that is ready stays for a moment, or nobody would ever see 100.
+    property string now: L.state
+    property real part: L.part
+    readonly property bool done: now === "done"
+    readonly property bool failed: now === "failed"
+    readonly property bool measured: part >= 0
+    function follow() { now = L.state; part = L.part }
+    Connections {
+        target: L
+        function onStateChanged() {
+            const further = ["writing", "verifying", "done"].includes(L.state)
+            if (full.running && further) return
+            if (further && L.state !== root.now && root.part > 0.9 && ["downloading", "writing", "verifying"].includes(root.now)) { root.part = 1; full.start(); return }
+            full.stop(); root.follow()
+        }
+    }
+    Timer { id: full; interval: 900; onTriggered: root.follow() }
     readonly property string key: L.facts.boot_key ?? ""
     Sky { anchors.fill: parent }
 
@@ -35,13 +49,13 @@ Rectangle {
         Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 260; height: 260
-            Ring { anchors.fill: parent; part: root.measured ? L.part : -1; line: 14; rest: Qt.alpha(Look.primary, 0.25) }
+            Ring { anchors.fill: parent; part: root.measured ? root.part : -1; line: 14; rest: Qt.alpha(Look.primary, 0.25) }
             // Only the number: the ring says that it is a part of the whole.
             Words {
                 id: number
                 anchors.centerIn: parent
                 visible: root.measured
-                text: Math.floor(L.part * 100); color: Look.heroInk; weight: 700; font.pixelSize: 76; font.letterSpacing: -2; font.features: ({ tnum: 1 })
+                text: Math.floor(root.part * 100); color: Look.heroInk; weight: 700; font.pixelSize: 76; font.letterSpacing: -2; font.features: ({ tnum: 1 })
                 Accessible.name: text + "%"
             }
             Rocket { anchors.centerIn: parent; visible: !root.measured; width: 130; body: Look.primary; window: Look.hero }
@@ -49,11 +63,11 @@ Rectangle {
         Column {
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(560, busy.room - 64); spacing: 8
-            Words { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Look.heroInk; weight: 650; font.pixelSize: 28; text: T.t("step_" + (["preparing", "downloading", "writing", "verifying"].includes(L.state) ? L.state : "preparing")) }
-            Words { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Look.heroInk; text: T.t(L.state === "preparing" ? "step_permission" : L.drive === "image" ? "step_wait" : "step_keep") }
+            Words { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Look.heroInk; weight: 650; font.pixelSize: 28; text: T.t("step_" + (["preparing", "downloading", "writing", "verifying"].includes(root.now) ? root.now : "preparing")) }
+            Words { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Look.heroInk; text: T.t(root.now === "preparing" ? "step_permission" : L.drive === "image" ? "step_wait" : "step_keep") }
             Words {  // keeps its place, so nothing moves when it is known
                 width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Look.heroInk; weight: 600; font.features: ({ tnum: 1 })
-                opacity: L.speed > 0 && ["writing", "verifying"].includes(L.state) ? 1 : 0
+                opacity: L.speed > 0 && ["writing", "verifying"].includes(root.now) ? 1 : 0
                 text: T.t("per_second", L.sizeText(L.speed, 0)) + " · " + (L.minutes < 1 ? T.t("minute_left") : T.t("minutes_left", L.minutes))
                 Behavior on opacity { NumberAnimation { duration: Look.calm } }
             }
@@ -61,8 +75,8 @@ Rectangle {
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 10
-            Action { kind: L.state === "verifying" ? "plain" : "card"; text: T.t("cancel"); onClicked: L.cancel() }
-            Action { visible: L.state === "verifying"; kind: "card"; icon: "skip_next"; text: T.t("skip_check"); enabled: !skipped; property bool skipped: false; onVisibleChanged: skipped = false; onClicked: { skipped = true; L.skipCheck() } }
+            Action { kind: root.now === "verifying" ? "plain" : "card"; text: T.t("cancel"); enabled: L.state !== "done"; onClicked: L.cancel() }
+            Action { visible: root.now === "verifying"; kind: "card"; icon: "skip_next"; text: T.t("skip_check"); enabled: !skipped; property bool skipped: false; onVisibleChanged: skipped = false; onClicked: { skipped = true; L.skipCheck() } }
         }
     }
 

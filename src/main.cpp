@@ -39,6 +39,14 @@ int main(int argc, char *argv[])
                 const QString name = state.section(':', 0, 0), value = state.section(':', 1);
                 if (name == "fetched") {
                     liftoff.setProperty("fetched", value.toDouble());
+                } else if (name.endsWith("full")) {  // the end of a step, and what comes after it
+                    const bool over = name == "done-full";
+                    liftoff.setProperty("state", over ? "verifying" : "writing");
+                    liftoff.setProperty("part", 0.99);
+                    QTimer::singleShot(over ? 200 : 700, window, [over, &liftoff] {
+                        liftoff.setProperty("state", over ? "done" : "verifying");
+                        liftoff.setProperty("part", over ? 1 : 0);
+                    });
                 } else {
                     liftoff.setProperty("driveName", "SanDisk Ultra Fit");
                     liftoff.setProperty("code", "K7PM4XQD");
