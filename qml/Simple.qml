@@ -27,8 +27,11 @@ Item {
         { key: "theme", icon: ({ dark: "dark_mode", auto: "routine" })[a.settings?.theme] ?? "light_mode", text: T.t("theme"), value: a.settings?.theme ? T.t(a.settings.theme) : "" }
     ].filter(t => t.value)
 
+    property alias how: how
+    How { id: how }
     Rectangle {
         id: hero
+        readonly property bool low: root.height < 540
         width: Math.min(400, root.width * 0.37); height: root.height
         radius: 32
         color: Look.hero
@@ -37,10 +40,27 @@ Item {
         Corners { anchors.fill: parent; radius: 32 }
         Column {
             id: words
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 32; topMargin: 40 }
-            spacing: 14
-            Words { width: parent.width; text: T.t(L.plain ? "plain_title" : "hero"); color: Look.heroInk; weight: 700; font.pixelSize: 38; lineHeight: 1.02 }
-            Words { width: parent.width; text: T.t(L.plain ? "plain_more" : "hero_more"); color: Look.heroInk; font.pixelSize: 16; lineHeight: 1.15 }
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: hero.low ? 26 : 32; topMargin: hero.low ? 24 : 40 }
+            spacing: hero.low ? 10 : 14
+            Words { width: parent.width; text: T.t(L.plain ? "plain_title" : "hero"); color: Look.heroInk; weight: 700; font.pixelSize: hero.low ? 30 : 38; lineHeight: 1.02 }
+            Words { width: parent.width; text: T.t(L.plain ? "plain_more" : "hero_more"); color: Look.heroInk; font.pixelSize: hero.low ? 14 : 16; lineHeight: 1.15 }
+            // The steps, where the window has the room.
+            Column {
+                width: parent.width; spacing: 10; topPadding: 6; bottomPadding: 4
+                visible: !L.plain && root.height > 720
+                Repeater {
+                    model: ["how_1", "how_2", "how_3"]
+                    Row {
+                        id: step
+                        required property string modelData
+                        required property int index
+                        width: parent.width; spacing: 12
+                        Rectangle { width: 28; height: 28; radius: 14; color: Qt.alpha(Look.heroInk, 0.14); Words { anchors.centerIn: parent; text: step.index + 1; weight: 700; font.pixelSize: 14; color: Look.heroInk } }
+                        Words { width: parent.width - 40; topPadding: 4; text: T.t(step.modelData); weight: 600; color: Look.heroInk }
+                    }
+                }
+            }
+            Action { kind: "card"; icon: "help"; text: T.t("how"); onClicked: how.open() }
         }
         Rocket {
             id: rocket

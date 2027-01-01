@@ -34,7 +34,7 @@ Rectangle {
         spacing: 1
         opacity: root.on ? 1 : 0.65
         Words { width: parent.width; text: root.what.text; weight: 600; color: root.on ? Look.tintInk : Look.text; elide: Text.ElideRight; wrapMode: Text.NoWrap }
-        Words { width: parent.width; text: root.on ? root.what.value : T.t("stays"); font.pixelSize: 13; color: Look.soft; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+        Words { width: parent.width; text: root.on ? root.what.value : T.t(["language", "keyboard", "account"].includes(root.what.key) ? "off_asked" : root.what.key === "wifi" ? "off_later" : "off_default"); font.pixelSize: 13; color: Look.soft; elide: Text.ElideRight; wrapMode: Text.NoWrap }
     }
     Tap { label: root.what.text + ": " + root.what.value; Accessible.role: Accessible.CheckBox; Accessible.checked: root.on; onPressedOn: root.toggled(!root.on) }
 }
