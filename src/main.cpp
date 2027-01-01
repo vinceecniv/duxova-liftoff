@@ -36,12 +36,17 @@ int main(int argc, char *argv[])
                 if (name == "fetched") {
                     liftoff.setProperty("fetched", value.toDouble());
                 } else {
+                    liftoff.setProperty("driveName", "SanDisk Ultra Fit");
                     liftoff.setProperty("state", name);
+                    if (name == "writing") {
+                        liftoff.setProperty("speed", 41.3e6);
+                        liftoff.setProperty("minutes", 2);
+                    }
                     liftoff.setProperty(name == "failed" ? "problem" : "part", name == "failed" ? QVariant(value) : QVariant(value.toDouble()));
                 }
             }
         });
-        QTimer::singleShot(2000, window, [=] { QCoreApplication::exit(window->grabWindow().save(arguments[at + 1]) ? 0 : 1); });
+        QTimer::singleShot(arguments.value(at + 3).startsWith("done") ? 3400 : 2000, window, [=] { QCoreApplication::exit(window->grabWindow().save(arguments[at + 1]) ? 0 : 1); });
     }
     return app.exec();
 }

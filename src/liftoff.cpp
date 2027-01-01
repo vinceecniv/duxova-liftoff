@@ -16,6 +16,7 @@
 #include <QThreadPool>
 #include <QTimeZone>
 #include <QUrl>
+#include <cmath>
 #include <utility>
 
 static const QStringList channels = {"stable", "testing"};
@@ -156,7 +157,15 @@ QString Liftoff::localeName(const QString &code) const
     return language + " (" + locale.nativeTerritoryName() + ")";
 }
 
-QString Liftoff::sizeText(double bytes) const { return QLocale().formattedDataSize(qint64(bytes), bytes < 10e9 ? 1 : 0, QLocale::DataSizeSIFormat); }
+QVariantList Liftoff::bootKeys() const { return Computer::bootKeys(); }
+
+int Liftoff::calmMinutes(int shown, double seconds)
+{
+    const int now = seconds < 55 ? 0 : int(std::ceil(seconds / 60));
+    return shown < 0 || now < shown || seconds > (shown + 1.5) * 60 ? now : shown;
+}
+
+QString Liftoff::sizeText(double bytes, int decimals) const { return QLocale().formattedDataSize(qint64(bytes), bytes < 10e9 ? decimals : 0, QLocale::DataSizeSIFormat); }
 
 QStringList Liftoff::languages() const
 {
@@ -502,6 +511,12 @@ void Liftoff::writeDrive(const QString &image)
     m_tail = std::make_unique<QTemporaryFile>();  // only this user can read it
     if (data.isEmpty() || !m_tail->open() || m_tail->write(data) != data.size() || !m_tail->flush())
         return fail("save");
+    m_driveName.clear();
+    for (const QVariant &d : std::as_const(m_drives))
+        if (d.toMap()["device"] == m_drive)
+            m_driveName = d.toMap()["name"].toString();
+    m_speed = 0;
+    m_minutes = -1;
     m_writer = new QProcess(this);
     auto last = std::make_shared<QString>("write");
     connect(m_writer, &QProcess::readyReadStandardOutput, this, [this, last] {
@@ -511,6 +526,15 @@ void Liftoff::writeDrive(const QString &image)
                 *last = line["code"].toString("write");
                 qWarning("%s", qPrintable(line["error"].toString()));
             } else if (line.contains("step")) {
+                if (line["step"].toString() != m_state) {
+                    m_speed = 0;
+                    m_minutes = -1;
+                    m_measured.start();
+                } else if (line.contains("speed") && m_measured.hasExpired(3000)) {  // the first seconds say little, and a number that keeps changing nobody reads
+                    m_measured.start();
+                    m_speed = line["speed"].toDouble();
+                    m_minutes = calmMinutes(m_minutes, line["left"].toDouble());
+                }
                 go(line["step"].toString(), line["part"].toDouble(-1));
             }
         }

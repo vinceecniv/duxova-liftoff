@@ -1,5 +1,6 @@
 // What the interface talks to: what goes along, where it goes, and the work itself.
 #pragma once
+#include <QElapsedTimer>
 #include <QFile>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
@@ -38,6 +39,10 @@ class Liftoff : public QObject
     Q_PROPERTY(double fetched MEMBER m_fetched NOTIFY changed)        // how far the download is, -1 without one
     Q_PROPERTY(bool metered MEMBER m_metered NOTIFY changed)          // this connection costs money or has a limit
     Q_PROPERTY(QString state MEMBER m_state NOTIFY stateChanged)      // home, preparing, downloading, writing, verifying, done, failed
+    Q_PROPERTY(QVariantList bootKeys READ bootKeys CONSTANT)
+    Q_PROPERTY(QString driveName MEMBER m_driveName NOTIFY stateChanged)  // of the drive that is made; it is gone from the list once it is ejected
+    Q_PROPERTY(double speed MEMBER m_speed NOTIFY stateChanged)       // bytes per second while writing, 0 when it is not known
+    Q_PROPERTY(int minutes MEMBER m_minutes NOTIFY stateChanged)      // until this step is over: 0 is less than one, -1 is not known
     Q_PROPERTY(double part MEMBER m_part NOTIFY stateChanged)
     Q_PROPERTY(QString problem MEMBER m_problem NOTIFY stateChanged)
     Q_PROPERTY(QString result MEMBER m_result NOTIFY stateChanged)
@@ -70,7 +75,9 @@ public:
     Q_INVOKABLE void home();
     Q_INVOKABLE void restart();
     Q_INVOKABLE QString localeName(const QString &code) const;
-    Q_INVOKABLE QString sizeText(double bytes) const;
+    QVariantList bootKeys() const;
+    static int calmMinutes(int shown, double seconds);  // what to show next, without going back and forth
+    Q_INVOKABLE QString sizeText(double bytes, int decimals = 1) const;
     Q_INVOKABLE QStringList languages() const;
     Q_INVOKABLE QStringList timeZones() const;
     Q_INVOKABLE QString accountName(const QString &name) const;
@@ -104,7 +111,10 @@ private:
     QVariantList m_drives, m_images;
     QString m_drive, m_image, m_state = "home", m_problem, m_result, m_password, m_passphrase, m_target;
     QVariantMap m_releases;
-    double m_part = -1, m_fetched = -1;
+    QString m_driveName;
+    double m_part = -1, m_fetched = -1, m_speed = 0;
+    int m_minutes = -1;
+    QElapsedTimer m_measured;
     bool m_metered = false, m_waiting = false;  // waiting: the drive is made as soon as the download is there
     QTimer m_poll;
     QNetworkAccessManager m_net;

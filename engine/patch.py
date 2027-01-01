@@ -48,3 +48,7 @@ change("downloadthread.cpp", ("    if (_firstBlock)\n    {\n        qDebug() << 
 # Imager reports each download to Raspberry Pi. We report nothing to anybody.
 change("imagewriter.cpp", ("static QByteArray telemetryEndpoint()\n{\n", "static QByteArray telemetryEndpoint()\n{\n    return {};\n"))
 change("CMakeLists.txt", ('OUTPUT_NAME "rpi-imager-cli"', 'OUTPUT_NAME "liftoff-engine"'))
+# Imager puts the labels around the name of a drive. We want the bare name, as the boot menu shows it, and the labels apart.
+change("drivelist/drivelist_linux.cpp",
+       ('    addIfNotEmpty(bdev["label"].toString());\n', ''),
+       ('        descParts.append("(" + labels.join(", ") + ")");\n', '        device.mountpointLabels.clear();\n        for (const QString &label : labels)\n            device.mountpointLabels.push_back(label.toStdString());\n'))

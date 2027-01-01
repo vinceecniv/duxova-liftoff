@@ -108,6 +108,11 @@ private slots:
         QCOMPARE(Computer::bootKey("ASUSTeK COMPUTER INC.", "VivoBook 15"), "Esc");
         QCOMPARE(Computer::bootKey("ASUSTeK COMPUTER INC.", "PRIME B650"), "F8");
         QCOMPARE(Computer::bootKey("Nobody", ""), "");
+        for (const QVariant &make : Computer::bootKeys()) {  // the list says the same as what this computer hears
+            const QVariantMap m = make.toMap();
+            if (const QString key = Computer::bootKey(m["name"].toString(), m["kind"] == "laptop" ? "VivoBook" : ""); !key.isEmpty())
+                QVERIFY2(m["keys"].toStringList().contains(key), qPrintable(m["name"].toString()));
+        }
     }
     void looksHere()
     {
@@ -185,6 +190,7 @@ private slots:
         QCOMPARE(said.last(), QByteArray::number(2048 * 512));
         QVERIFY(!QFile::exists(said[4]));  // the secrets are gone
         l.home();
+        QCOMPARE(l.property("driveName").toString(), l.property("drives").toList()[0].toMap()["name"].toString());
         l.setProperty("plain", true);
         l.start();
         QTRY_COMPARE(l.property("state").toString(), "done");
@@ -228,6 +234,15 @@ private slots:
         l.start(QUrl::fromLocalFile(dir.filePath("out.iso")));
         QTRY_COMPARE(l.property("state").toString(), "done");
         QVERIFY(QFile::exists(dir.filePath("iso/Duxova-45-20270201-x86_64.iso")));
+    }
+    void showsTimeCalmly()
+    {
+        QCOMPARE(Liftoff::calmMinutes(-1, 170), 3);
+        QCOMPARE(Liftoff::calmMinutes(3, 185), 3);   // a little longer changes nothing
+        QCOMPARE(Liftoff::calmMinutes(3, 119), 2);
+        QCOMPARE(Liftoff::calmMinutes(2, 300), 5);   // much longer does
+        QCOMPARE(Liftoff::calmMinutes(1, 50), 0);
+        QCOMPARE(Liftoff::calmMinutes(0, 75), 0);
     }
     void fetchesByItself()
     {

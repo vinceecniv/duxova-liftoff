@@ -21,6 +21,20 @@ QString Computer::bootKey(const QString &vendor, const QString &product)
     return {};
 }
 
+// Makes differ per model; where sources name more than one key, both are here with the likely one first.
+QVariantList Computer::bootKeys()
+{
+    static const struct { const char *name, *kind, *keys; } makes[] = {
+        {"Acer", "", "F12"}, {"ASRock", "", "F11"}, {"ASUS", "laptop", "Esc"}, {"ASUS", "desktop_pc", "F8"}, {"Dell", "", "F12"},
+        {"Framework", "", "F12"}, {"Fujitsu", "", "F12"}, {"Gigabyte", "", "F12"}, {"HP", "", "Esc F9"}, {"Huawei", "", "F12"},
+        {"Intel NUC", "", "F10"}, {"Lenovo", "", "F12"}, {"MEDION", "", "F10 F8"}, {"MSI", "", "F11"}, {"Razer", "", "F12"},
+        {"Samsung", "", "F10 Esc"}, {"Sony VAIO", "", "F11 Esc"}, {"System76", "", "F7"}, {"Toshiba", "", "F12"}, {"TUXEDO", "", "F7"}};
+    QVariantList out;
+    for (const auto &m : makes)
+        out.append(QVariantMap{{"name", m.name}, {"kind", m.kind}, {"keys", QString(m.keys).split(' ')}});
+    return out;
+}
+
 QJsonObject Computer::edid(const QByteArray &data)
 {
     if (data.size() < 128 || !data.startsWith(QByteArray::fromHex("00ffffffffffff00")))

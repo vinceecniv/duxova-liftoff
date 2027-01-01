@@ -14,7 +14,7 @@ C.ApplicationWindow {
     onModeChanged: L.plain = mode === "plain"
     // For the pictures and the tests.
     property string show: ""
-    onShowChanged: { if (show === "plain") mode = show; if (show.startsWith("fine-")) { mode = "fine"; fineView.section = show.slice(5) } if (show === "confirm") confirm.open() }
+    onShowChanged: { if (show === "plain") mode = show; if (show.startsWith("fine-")) { mode = "fine"; fineView.section = show.slice(5) } if (show === "confirm") confirm.open(); if (show === "keys") work.keys.open() }
 
     function begin() {
         if (L.drive === "image") saveAs.open(); else confirm.open()
@@ -64,6 +64,7 @@ C.ApplicationWindow {
         }
     }
     Work {
+        id: work
         anchors.fill: parent
         visible: opacity > 0
         opacity: L.state !== "home" ? 1 : 0

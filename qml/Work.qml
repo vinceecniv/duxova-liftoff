@@ -27,14 +27,33 @@ Rectangle {
             width: Math.min(560, root.width - 80); spacing: 8
             Words { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Look.heroInk; weight: 650; font.pixelSize: 28; text: T.t("step_" + (["preparing", "downloading", "writing", "verifying"].includes(L.state) ? L.state : "preparing")) }
             Words { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Look.heroInk; text: T.t(L.state === "preparing" ? "step_permission" : L.drive === "image" ? "step_wait" : "step_keep") }
+            Words {  // keeps its place, so nothing moves when it is known
+                width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Look.heroInk; weight: 600; font.features: ({ tnum: 1 })
+                opacity: L.speed > 0 && ["writing", "verifying"].includes(L.state) ? 1 : 0
+                text: T.t("per_second", L.sizeText(L.speed, 0)) + " · " + (L.minutes < 1 ? T.t("minute_left") : T.t("minutes_left", L.minutes))
+                Behavior on opacity { NumberAnimation { duration: Look.calm } }
+            }
         }
         Action { anchors.horizontalCenter: parent.horizontalCenter; kind: "card"; text: T.t("cancel"); onClicked: L.cancel() }
     }
 
+    Launch {
+        anchors.fill: parent
+        visible: root.done
+        middle: (root.width - box.width - box.side) / 2
+        size: Math.min(170, middle * 1.1)
+    }
+
+    property alias keys: keys
+    BootKeys { id: keys }
+
     // ------------------------------------------------ over
     Rectangle {
-        anchors.centerIn: parent
-        width: 600; height: over.height + 72
+        id: box
+        readonly property real side: Math.max(28, (root.width - 940) * 0.3)
+        anchors.verticalCenter: parent.verticalCenter
+        x: root.done ? root.width - width - side : (root.width - width) / 2  // room for the rocket
+        width: root.done ? 560 : 600; height: over.height + 64
         radius: 36
         color: Look.surface
         visible: root.done || root.failed
@@ -42,11 +61,12 @@ Rectangle {
         Behavior on scale { NumberAnimation { duration: Look.calm; easing.type: Easing.OutBack } }
         Column {
             id: over
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 36 }
-            spacing: 18
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 32 }
+            spacing: 16
             Blob {
-                width: 72; waves: 9; color: root.failed ? Look.error : Look.primary
-                Symbol { anchors.centerIn: parent; icon: root.failed ? "priority_high" : "check"; color: root.failed ? Look.errorInk : Look.primaryInk; font.pixelSize: 38; font.weight: 600 }
+                visible: root.failed
+                width: 72; waves: 9; color: Look.error
+                Symbol { anchors.centerIn: parent; icon: "priority_high"; color: Look.errorInk; font.pixelSize: 38; font.weight: 600 }
             }
             Words { width: parent.width; weight: 700; font.pixelSize: 32; text: T.t(root.failed ? "failed" : L.result ? "done_iso" : "done") }
             Words { width: parent.width; color: Look.soft; font.pixelSize: 16; visible: root.failed || L.result; text: root.failed ? T.t("error_" + L.problem) : T.t(L.plain ? "done_iso_plain" : "done_iso_more", L.result) }
@@ -61,10 +81,33 @@ Rectangle {
                         required property int index
                         width: parent.width; spacing: 14
                         Rectangle { width: 32; height: 32; radius: 16; color: Look.tint; Words { anchors.centerIn: parent; text: step.index + 1; weight: 700; color: Look.tintInk } }
-                        Words { width: parent.width - 46; text: step.modelData; font.pixelSize: 16; anchors.verticalCenter: parent.verticalCenter }
+                        Column {
+                            width: parent.width - 46; spacing: 10; topPadding: 5
+                            Words { width: parent.width; text: step.modelData; font.pixelSize: 16 }
+                            // What to look for in the boot menu: it shows the name that the drive gives itself.
+                            Rectangle {
+                                width: parent.width; height: menu.height + 24; radius: 18; color: Look.card
+                                visible: step.index === 1 && L.driveName
+                                Action { anchors { right: parent.right; rightMargin: 8; bottom: parent.bottom; bottomMargin: 9 } kind: "plain"; icon: "keyboard"; text: T.t("keys_other"); onClicked: keys.open() }
+                                Column {
+                                    id: menu
+                                    x: 16; y: 12; width: parent.width - 32; spacing: 8
+                                    Words { width: parent.width; text: T.t("menu_name"); font.pixelSize: 13; color: Look.soft }
+                                    Rectangle {
+                                        width: Math.min(parent.width - 190, line.implicitWidth + 62); height: 38; radius: 12; color: Look.primary
+                                        Symbol { id: plug; x: 12; anchors.verticalCenter: parent.verticalCenter; icon: "usb"; font.pixelSize: 20; color: Look.primaryInk }
+                                        Words { id: line; x: 40; width: parent.width - 54; anchors.verticalCenter: parent.verticalCenter; text: "UEFI: " + L.driveName; weight: 600; wrapMode: Text.NoWrap; elide: Text.ElideRight; color: Look.primaryInk }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
-                Words { width: parent.width; topPadding: 4; color: Look.soft; font.pixelSize: 14; text: T.t("backup") }
+                Rectangle {
+                    width: parent.width; height: Math.max(24, care.height) + 24; radius: 18; color: Look.pink
+                    Symbol { id: sign; x: 14; anchors.verticalCenter: parent.verticalCenter; icon: "warning"; filled: true; font.pixelSize: 24; color: care.color }
+                    Words { id: care; anchors { left: sign.right; leftMargin: 12; right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } color: Look.dark ? "#ffd8e4" : "#31111d"; font.pixelSize: 14; text: T.t("backup") }
+                }
             }
             Row {
                 anchors.right: parent.right; spacing: 8; topPadding: 6

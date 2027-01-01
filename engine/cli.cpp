@@ -85,6 +85,8 @@ static int wifi()
     return 0;
 }
 
+static double speed = 0;  // bytes per second in this step, as the writer measures it, without the jumps
+
 int Cli::run()
 {
     QStringList arguments = _app->arguments().mid(1);
@@ -133,6 +135,11 @@ int Cli::run()
     connect(_imageWriter, &ImageWriter::preparationStatusUpdate, this, &Cli::onPreparationStatusUpdate);
     connect(_imageWriter, &ImageWriter::downloadProgress, this, &Cli::onDownloadProgress);
     connect(_imageWriter, &ImageWriter::verifyProgress, this, &Cli::onVerifyProgress);
+    connect(_imageWriter, &ImageWriter::bottleneckStatusChanged, this, [](const QVariant &, const QVariant &measured) {
+        const double kilobytes = measured.toDouble();
+        if (kilobytes > 0)  // it says 0 when it did not measure
+            speed = speed > 0 ? speed * 0.9 + kilobytes * 1024.0 * 0.1 : kilobytes * 1024.0;
+    });
     connect(_imageWriter, &ImageWriter::cancelled, this, [this] { say({{"error", "cancelled"}, {"code", "cancelled"}}); _app->exit(3); });
     connect(_imageWriter, &ImageWriter::writeCancelledDueToDeviceRemoval, this, [this] { say({{"error", "the drive was removed"}, {"code", "removed"}}); _app->exit(1); });
 
@@ -180,9 +187,16 @@ void Cli::_printProgress(const QByteArray &step, QVariant now, QVariant total)
     const int thousandth = int(part * 1000);
     if (thousandth == _lastPercent && step == _lastMsg)
         return;
+    if (step != _lastMsg)
+        speed = 0;
     _lastPercent = thousandth;
     _lastMsg = step;
-    say({{"step", QString::fromLatin1(step)}, {"part", part}});
+    QJsonObject line{{"step", QString::fromLatin1(step)}, {"part", part}};
+    if (speed > 0) {
+        line["speed"] = speed;
+        line["left"] = (total.toDouble() - now.toDouble()) / speed;  // seconds
+    }
+    say(line);
 }
 
 void Cli::_clearLine() { }
