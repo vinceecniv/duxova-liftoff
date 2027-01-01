@@ -8,6 +8,9 @@ Texts::Texts(QObject *parent) : QObject(parent)
     QFile file(":/i18n/texts.json");
     if (file.open(QIODevice::ReadOnly))
         m_texts = QJsonDocument::fromJson(file.readAll()).object();
+    QFile shell(":/i18n/shell.json");
+    if (shell.open(QIODevice::ReadOnly))
+        m_shell = QJsonDocument::fromJson(shell.readAll()).object();
     QStringList wanted = QLocale::system().uiLanguages();
     if (const QString other = qEnvironmentVariable("LIFTOFF_LANGUAGE"); !other.isEmpty())
         wanted.prepend(other);
@@ -32,6 +35,12 @@ QString Texts::t(const QString &key, const QVariant &argument) const
     if (text.isEmpty())
         text = all["en"].toString(key);
     return argument.isValid() ? text.replace("%1", argument.toString()) : text;
+}
+
+int Texts::shell(const QString &locale) const
+{
+    const QString language = locale.section('_', 0, 0);
+    return language == "en" ? 100 : m_shell[m_shell.contains(locale) ? locale : language].toInt();  // as Dux Shell looks for it
 }
 
 QString Texts::keyboard(const QString &layout, const QString &variant) const

@@ -103,6 +103,9 @@ void Liftoff::look()
             desktop["window_manager"] = "niri";
             m_answers["desktop"] = desktop;
         }
+        // From one Duxova to the next: two computers with the same name would be confusing.
+        if (m_facts["duxova"].toBool() && !m_off.contains("hostname"))
+            m_off.append("hostname");
         m_looking = false;
         emit changed();
     };
@@ -141,6 +144,8 @@ static QJsonObject changedAt(QJsonObject object, const QStringList &path, const 
 void Liftoff::set(const QString &path, const QVariant &value)
 {
     m_answers = changedAt(m_answers, path.split('.'), value);
+    if (path == "system.language")  // the language of Dux Shell itself was chosen for the old one
+        m_answers = changedAt(m_answers, {"dux_shell", "session", "locale"}, {});
     emit changed();
 }
 
@@ -241,6 +246,20 @@ QJsonObject Liftoff::build(bool image) const
     add("system", system); add("user", user); add("desktop", desktop); add("disk", disk); add("settings", settings);
     if (const QJsonArray extras = m_answers["extras"].toArray(); takes("extras") && !extras.isEmpty())
         out["extras"] = extras;
+    if (QJsonObject shell = m_answers["dux_shell"].toObject(); takes("dux_shell") && !shell.isEmpty()) {
+        // What stays behind elsewhere, or was changed there, does not come along this way.
+        QJsonObject shellSettings = shell["settings"].toObject(), session = shell["session"].toObject();
+        if (!takes("wallpaper")) session["wallpaperPath"] = QJsonValue::Null;
+        if (!takes("wallpaper") || desktop.contains("wallpaper")) session.remove("materialWallpapers");
+        if (!takes("theme")) for (const QString &key : session.keys()) if (key == "isLightMode" || key.startsWith("themeMode")) session[key] = QJsonValue::Null;
+        if (!takes("language")) {
+            for (const char *key : {"locale", "timeLocale"}) session.remove(key);
+            for (const char *key : {"clockFormat", "useFahrenheit", "firstDayOfWeek"}) shellSettings[key] = QJsonValue::Null;
+        }
+        shell["settings"] = shellSettings;
+        shell["session"] = session;
+        out["dux_shell"] = shell;
+    }
     // A virtual machine has neither the screens nor the Wi-Fi of this computer.
     if (image) {
         if (m_answers["unattended"].toBool())

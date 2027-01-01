@@ -164,6 +164,55 @@ private slots:
             QVERIFY2(found.contains(extra), extra);
         QVERIFY(!found.contains("input-zh") && !found.contains("backup"));
     }
+    void takesDuxShell()
+    {
+        const QByteArray home = qgetenv("HOME"), desktop = qgetenv("XDG_CURRENT_DESKTOP");
+        QTemporaryDir other;
+        const auto write = [&](const QString &name, const QByteArray &text) {
+            QFile file(other.filePath(name));
+            QVERIFY(QDir().mkpath(QFileInfo(file).path()) && file.open(QIODevice::WriteOnly) && file.write(text) > 0);
+        };
+        write(".config/dms/settings.json", QJsonDocument(QJsonObject{{"configVersion", 55}, {"acMonitorTimeout", 300}, {"fontScale", 1.1}, {"greeterAutoLogin", true}, {"customThemeFile", other.filePath("t.json")},
+            {"barConfigs", QJsonArray{QJsonObject{{"id", "default"}, {"screenPreferences", QJsonArray{"DP-4"}}, {"logo", "/usr/share/duxova/logo.svg"}, {"mine", "/home/me/x.svg"}}, QJsonObject{{"id", "two"}, {"screenPreferences", QJsonArray{"DP-5"}}}}}}).toJson());
+        write("t.json", "{\"dark\":{}}");
+        write(".local/state/dms/session.json", QJsonDocument(QJsonObject{{"wallpaperPath", "#223344"}, {"locale", "en"}, {"isLightMode", true}, {"vpnLastConnected", "secret"}, {"launcherQueryHistory", QJsonArray{"secret"}}}).toJson());
+        write(".config/dms/plugin_settings.json", "{\"weather\":{\"enabled\":true}}");
+        write(".config/dms/plugins.lock.json", "{\"plugins\":{}}");
+        write(".config/niri/dms/binds.kdl", "binds {}");
+        qputenv("HOME", other.path().toUtf8());
+        qputenv("XDG_CURRENT_DESKTOP", "Hyprland");
+        const QJsonObject found = Computer::look();
+        qputenv("HOME", home);
+        qputenv("XDG_CURRENT_DESKTOP", desktop);
+        const QJsonObject shell = found["answers"].toObject()["dux_shell"].toObject(), settings = shell["settings"].toObject();
+        QVERIFY(!QJsonDocument(shell).toJson().contains("secret") && !QJsonDocument(shell).toJson().contains(other.path().toUtf8()));
+        QVERIFY(settings["acMonitorTimeout"].isNull() && settings["greeterAutoLogin"].isNull());
+        QCOMPARE(settings["fontScale"].toDouble(), 1.1);
+        QCOMPARE(settings["barConfigs"].toArray(), (QJsonArray{QJsonObject{{"id", "default"}, {"screenPreferences", QJsonArray{"all"}}, {"logo", "/usr/share/duxova/logo.svg"}}, QJsonObject{{"id", "two"}, {"screenPreferences", QJsonArray{"DP-5"}}}}));
+        QCOMPARE(shell["session"].toObject()["wallpaperPath"].toString(), "#223344");
+        QCOMPARE(shell["files"].toObject(), (QJsonObject{{"niri/dms/binds.kdl", "binds {}"}, {"dms/theme.json", "{\"dark\":{}}"}}));
+        QVERIFY(!shell.contains("plugins"));
+        QCOMPARE(found["answers"].toObject()["desktop"].toObject()["window_manager"].toString(), "hyprland");
+        computer(found["answers"].toObject());
+        Liftoff l;
+        const auto session = [&] { return l.build(false)["dux_shell"].toObject()["session"].toObject(); };
+        QCOMPARE(session()["locale"].toString(), "en");
+        QVERIFY(session()["isLightMode"].toBool());
+        l.take("theme", false);
+        l.set("system.language", "nl_NL");
+        QVERIFY(session()["isLightMode"].isNull());
+        QVERIFY(!session().contains("locale"));
+        l.take("dux_shell", false);
+        QVERIFY(!l.build(false).contains("dux_shell"));
+    }
+    void languagesOfDuxShell()
+    {
+        const Texts t;
+        for (const char *full : {"en_GB", "nl_NL", "de_CH", "pt_PT"})
+            QVERIFY2(t.shell(full) >= 80, full);
+        QVERIFY(t.shell("sv_SE") > 0 && t.shell("sv_SE") < 80 && t.shell("zh_TW") < t.shell("zh_CN"));
+        QCOMPARE(t.shell("da_DK"), 0);
+    }
     void builds()
     {
         computer({{"system", QJsonObject{{"language", "nl_NL"}, {"time_zone", "Europe/Amsterdam"}, {"hostname", "pc"}}},

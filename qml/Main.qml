@@ -54,6 +54,7 @@ C.ApplicationWindow {
             id: simpleView
             anchors { left: parent.left; right: parent.right; top: top.bottom; bottom: bar.top; leftMargin: 24; rightMargin: 24; bottomMargin: 16 }
             visible: window.mode !== "fine"
+            onOtherLanguage: { fineView.section = "system"; window.mode = "fine" }
         }
         Fine {
             id: fineView

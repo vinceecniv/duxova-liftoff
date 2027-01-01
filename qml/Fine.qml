@@ -75,7 +75,7 @@ Item {
         Column {
             spacing: 14
             Card {
-                Line { text: T.t("language"); off: "language"; Picker { label: T.t("language"); width: 280; options: L.languages().map(l => ({ value: l, text: L.localeName(l) })); value: root.a.system?.language; onChosen: v => L.set("system.language", v) } }
+                Line { text: T.t("language"); more: Look.shellNotice(root.a); off: "language"; Picker { label: T.t("language"); width: 280; options: L.languages().map(l => ({ value: l, text: L.localeName(l) })); value: root.a.system?.language; onChosen: v => L.set("system.language", v) } }
                 Line { under: true; text: T.t("time_zone"); Picker { label: T.t("time_zone"); width: 280; options: L.timeZones().map(z => ({ value: z, text: z.replace(/_/g, " ") })); value: root.a.system?.time_zone; onChosen: v => L.set("system.time_zone", v) } }
                 Line { under: true; text: T.t("clock"); Segments { options: [{ value: "24h", text: "24:00" }, { value: "12h", text: "12:00" }]; value: root.a.settings?.clock; onChosen: v => L.set("settings.clock", v) } }
                 Line { under: true; text: T.t("temperature"); Segments { options: [{ value: "celsius", text: "°C" }, { value: "fahrenheit", text: "°F" }]; value: root.a.settings?.temperature; onChosen: v => L.set("settings.temperature", v) } }
@@ -123,8 +123,8 @@ Item {
                         required property int index
                         readonly property var n: root.a.wifi[index] ?? {}
                         text: n.added ? "" : n.name ?? ""
-                        readonly property bool short: !!n.take && n.security !== "open" && !!n.password && n.password.length < 8  // a rule of Wi-Fi itself
-                        more: short ? T.t("wifi_short") : n.added ? "" : T.t("security_" + (n.security ?? "wpa"))
+                        readonly property bool tooShort: !!n.take && n.security !== "open" && !!n.password && n.password.length < 8  // a rule of Wi-Fi itself
+                        more: tooShort ? T.t("wifi_short") : n.added ? "" : T.t("security_" + (n.security ?? "wpa"))
                         Row {
                             spacing: 12
                             Entry { width: 180; visible: !!network.n.added; label: T.t("network"); hint: T.t("network"); Component.onCompleted: text = network.n.name ?? ""; onEdited: t => L.setNetwork(network.index, "name", t) }
@@ -151,6 +151,10 @@ Item {
                         Action { kind: "tint"; text: T.t("choose"); onClicked: { images.what = "wallpaper"; images.open() } }
                     }
                 }
+            }
+            Card {
+                visible: !!root.a.dux_shell
+                Line { text: T.t("shell"); more: T.t("shell_more"); off: "dux_shell" }
             }
             Card {
                 Line { text: T.t("desktop"); more: T.t("desktop_more"); Picker { label: T.t("desktop"); width: 220; empty: T.t("later"); options: [{ value: "", text: T.t("later") }, ...["Niri", "Hyprland", "Mango", "Sway", "labwc", "Scroll", "Miracle", "Umbriel"].map(w => ({ value: w.toLowerCase(), text: w }))]; value: root.a.desktop?.window_manager ?? ""; onChosen: v => L.set("desktop.window_manager", v || null) } }

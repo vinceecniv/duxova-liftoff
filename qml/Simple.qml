@@ -27,7 +27,12 @@ Item {
         { key: "theme", icon: ({ dark: "dark_mode", auto: "routine" })[a.settings?.theme] ?? "light_mode", text: T.t("theme"), value: a.settings?.theme ? T.t(a.settings.theme) : "" }
     ].filter(t => t.value)
     // Below the others, over the whole width: most computers have none, and the names need room.
-    readonly property var extra: ({ key: "extras", icon: "extension", text: T.t("extras"), value: (a.extras ?? []).map(e => T.t("name_" + e)).join(", ") })
+    readonly property var wides: [
+        { key: "dux_shell", icon: "tune", text: "Dux Shell", value: a.dux_shell ? T.t("shell_short") : "" },
+        { key: "extras", icon: "extension", text: T.t("extras"), value: (a.extras ?? []).map(e => T.t("name_" + e)).join(", ") }
+    ].filter(t => t.value)
+    readonly property string notice: Look.shellNotice(a)
+    signal otherLanguage()
 
     property alias how: how
     How { id: how }
@@ -45,7 +50,7 @@ Item {
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: hero.low ? 26 : 32; topMargin: hero.low ? 24 : 40 }
             spacing: hero.low ? 10 : 14
             Words { width: parent.width; text: T.t(L.plain ? "plain_title" : "hero"); color: Look.heroInk; weight: 700; font.pixelSize: hero.low ? 30 : 38; lineHeight: 1.02 }
-            Words { width: parent.width; text: T.t(L.plain ? "plain_more" : "hero_more"); color: Look.heroInk; font.pixelSize: hero.low ? 14 : 16; lineHeight: 1.15 }
+            Words { width: parent.width; text: T.t(L.plain ? "plain_more" : L.facts.duxova ? "hero_again" : "hero_more"); color: Look.heroInk; font.pixelSize: hero.low ? 14 : 16; lineHeight: 1.15 }
             // The steps, where the window has the room.
             Column {
                 width: parent.width; spacing: 10; topPadding: 6; bottomPadding: 4
@@ -122,7 +127,17 @@ Item {
             visible: !L.plain
             width: parent.width; topPadding: 8; spacing: 4
             Words { width: parent.width; text: T.t("along"); weight: 650; font.pixelSize: 24 }
-            Words { width: parent.width; text: L.looking ? T.t("looking") : T.t("along_more"); color: Look.soft }
+            Words { width: parent.width; visible: L.looking || !root.notice; text: L.looking ? T.t("looking") : T.t("along_more"); color: Look.soft }
+            Item {
+                visible: !L.looking && !!root.notice
+                width: parent.width; height: said.height + 18
+                Rectangle {
+                    y: 4; width: parent.width; height: said.height + 14; radius: 16; color: Look.card
+                    Symbol { id: about; x: 16; anchors.verticalCenter: parent.verticalCenter; icon: "translate"; font.pixelSize: 20; color: Look.soft }
+                    Words { id: said; anchors { left: about.right; leftMargin: 12; right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } text: root.notice; font.pixelSize: 14; color: Look.soft }
+                    Tap { label: root.notice; onPressedOn: root.otherLanguage() }
+                }
+            }
         }
         Grid {
             id: grid
@@ -145,15 +160,22 @@ Item {
                 }
             }
         }
-        Tile {
+        Row {
             id: wide
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            height: 64
-            visible: !L.plain && !!what.value
+            height: 64; spacing: 12
+            visible: !L.plain && root.wides.length > 0
             opacity: grid.opacity
-            what: root.extra
-            on: !L.off.includes("extras")
-            onToggled: on => L.take("extras", on)
+            Repeater {
+                model: root.wides
+                Tile {
+                    required property var modelData
+                    width: (wide.width - (root.wides.length - 1) * 12) / root.wides.length; height: 64
+                    what: modelData
+                    on: !L.off.includes(modelData.key)
+                    onToggled: on => L.take(modelData.key, on)
+                }
+            }
         }
     }
 }

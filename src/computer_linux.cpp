@@ -197,6 +197,106 @@ static QJsonArray extras(const QString &language, const QString &desktop)
     return out;
 }
 
+// Without paths to files that only this computer has. What belongs to Duxova is there too.
+static QJsonValue withoutFiles(const QJsonValue &value)
+{
+    static const QRegularExpression path("^(~/|file:|/[\\w.-]+/)"), ours("^/usr/share/(duxova|backgrounds/duxova)/");
+    if (value.isString())
+        return path.match(value.toString()).hasMatch() && !ours.match(value.toString()).hasMatch() ? QJsonValue(QJsonValue::Undefined) : value;
+    if (value.isArray()) {
+        QJsonArray out;
+        for (const auto item : value.toArray())
+            if (const QJsonValue kept = withoutFiles(item); !kept.isUndefined())
+                out.append(kept);
+        return out;
+    }
+    if (value.isObject()) {
+        QJsonObject out;
+        const QJsonObject all = value.toObject();
+        for (auto it = all.begin(); it != all.end(); ++it)
+            if (const QJsonValue kept = withoutFiles(it.value()); !kept.isUndefined())
+                out[it.key()] = kept;
+        return out;
+    }
+    return value;
+}
+
+// What somebody made of Dux Shell, for another computer with it. Dux Shell has such a list for its own profiles; ours leaves out
+// less, because a mouse, a place and a night light are about a person. The screens and the energy settings have answers of their own.
+static QJsonObject duxShell(const QJsonObject &settings, const QJsonObject &session)
+{
+    static const QStringList here = QString(
+        "screenshotDir batteryScaleToChargeLimit batteryScaleAlertThresholds greeterWidgetInstances displayNameMode "
+        "greeterRememberLastSession greeterRememberLastUser greeterEnableFprint greeterEnableU2f dmsWindowsFloatingSeeded "
+        "niriFocusFollowsMouseOutputsOnly niriTabletMapToFocusedWindow niriTabletMapToOutput niriTabletLeftHanded "
+        "touchscreenMapToOutput keyboardLayouts keyboardVariants keyboardModel keyboardKeymapFile keyboardTrackLayout "
+        "greeterAutoLogin greeterFollowLockScreen greeterPamExternallyManaged acMonitorTimeout acLockTimeout acSuspendTimeout "
+        "acSuspendBehavior acProfileName acPostLockMonitorTimeout batteryMonitorTimeout batteryLockTimeout "
+        "batterySuspendTimeout batterySuspendBehavior batteryProfileName batteryPostLockMonitorTimeout batteryChargeLimit "
+        "batteryNotifyChargeLimit batteryCriticalThreshold batteryCriticalAnimation batteryNotifyCritical batteryLowThreshold "
+        "batteryNotifyLow batteryChargeLimitNotificationType batteryLowNotificationType batteryCriticalNotificationType "
+        "batteryAutoPowerSaver lowerDisplayRefreshRateOnBattery loginctlLockIntegration lockAtStartup enableFprint "
+        "maxFprintTries enableU2f u2fMode lockPamPath lockScreenSecurityKeyShortcut lockScreenSecurityKeyShortcutEnabled "
+        "lockPamInlineFprint lockPamInlineU2f lockPamExternallyManaged lockU2fPamPath displayProfiles displayProfileAutoSelect "
+        "displayShowDisconnected displaySnapToEdge matugenTargetMonitor lockScreenPowerOffMonitorsOnLock networkPreference "
+        "firewallInterfaceNames calendarBackend defaultTaskCalendarId launchPrefix muxType muxUseCustomCommand muxCustomCommand "
+        "updaterUseCustomCommand updaterCustomCommand updaterTerminalAdditionalParams "
+        "updaterIncludeHomebrew updaterAllowAUR lockScreenVideoPath customPowerActionLock customPowerActionLogout "
+        "customPowerActionSuspend customPowerActionHibernate customPowerActionReboot customPowerActionPowerOff "
+        "customPowerButtons powerMenuBootEntries updaterIgnoredPackages "
+        "qmlCacheEnabled "
+        "renderControlEnabled screenPreferences showOnLastDisplay frameScreenPreferences ").split(' ', Qt::SkipEmptyParts);
+    static const QStringList personal = QString(
+        "materialWallpapers materialWallpaperProfiles wallpaperTransition wallpaperTransitionDuration includedTransitions "
+        "isLightMode themeModeAutoEnabled themeModeAutoMode themeModeStartHour themeModeStartMinute themeModeEndHour "
+        "themeModeEndMinute themeModeShareGammaSettings barPinnedApps hiddenTrayIds trayItemOrder islandFreePositions dockPins "
+        "desktopWidgetInstancePositions desktopWidgetGridSettings lockScreenAutoPositions lockScreenWidgetGridSettings "
+        "weatherLocation weatherCoordinates latitude longitude nightModeEnabled nightModeTemperature nightModeHighTemperature "
+        "nightModeAutoEnabled nightModeAutoMode nightModeStartHour nightModeStartMinute nightModeEndHour nightModeEndMinute "
+        "nightModeTransitionMinutes nightModeUseIPLocation nightModeLocationName terminalOverride hiddenApps appOverrides "
+        "launcherFolders searchAppActions locale timeLocale configVersion ").split(' ', Qt::SkipEmptyParts);
+    if (settings.isEmpty())
+        return {};
+    QJsonObject all = withoutFiles(settings).toObject(), state;
+    // Null: Duxova keeps its own. What is missing is at the default of Dux Shell.
+    for (const QString &key : here)
+        all[key] = QJsonValue::Null;
+    // The first bar is on every screen, or a computer with other screens could have none.
+    if (QJsonArray bars = all["barConfigs"].toArray(); !bars.isEmpty()) {
+        QJsonObject bar = bars[0].toObject();
+        bar["screenPreferences"] = QJsonArray{"all"};
+        bars[0] = bar;
+        all["barConfigs"] = bars;
+    }
+    for (const QString &key : personal)
+        if (const QJsonValue value = withoutFiles(session[key]); session.contains(key) && !value.isUndefined())
+            state[key] = value;
+    // A colour or nothing; an image comes along as the wallpaper.
+    if (const QString wallpaper = session["wallpaperPath"].toString(); wallpaper.contains('/'))
+        state["wallpaperPath"] = QJsonValue::Null;
+    else if (!wallpaper.isEmpty())
+        state["wallpaperPath"] = wallpaper;
+    QJsonObject out{{"settings", all}, {"session", state}}, files;
+    const auto known = [](const QString &name) { return json(slurp(config("dms/" + name))).toObject(); };
+    if (const QJsonObject plugins = withoutFiles(known("plugin_settings.json")).toObject(); !plugins.isEmpty())
+        out["plugin_settings"] = plugins;
+    if (const QJsonObject lock = known("plugins.lock.json"); !lock["plugins"].toObject().isEmpty())
+        out["plugins"] = lock;
+    // Dux Shell makes the other files of Niri again from its settings. The main one starts programs, so only between two Duxovas.
+    QStringList names{"niri/dms/binds.kdl", "niri/dms/windowrules.kdl"};
+    if (QSysInfo::productType() == "duxova")
+        names.append("niri/config.kdl");
+    for (const QString &name : names)
+        if (const QByteArray text = slurp(config(name)); !text.isEmpty() && text.size() < 400000)
+            files[name] = QString::fromUtf8(text);
+    const QString theme = settings["customThemeFile"].toString();
+    if (const QByteArray text = theme.isEmpty() ? QByteArray() : slurp(theme); json(text).toObject().size() && text.size() < 400000)
+        files["dms/theme.json"] = QString::fromUtf8(text);
+    if (!files.isEmpty())
+        out["files"] = files;
+    return out;
+}
+
 static QString local(const QString &path)
 {
     const QString file = path.startsWith("file:") ? QUrl(path).toLocalFile() : path;
@@ -235,7 +335,8 @@ QJsonObject Computer::look()
 
     QString wallpaper, theme, clock;
     if (!dux.isEmpty() || !duxState.isEmpty()) {
-        wallpaper = duxState["wallpaperPath"].toString();
+        if (duxState["materialWallpapers"].toObject().isEmpty())  // or it is drawn, and comes with the settings
+            wallpaper = duxState["wallpaperPath"].toString();
         theme = duxState["themeModeAutoEnabled"].toBool() ? "auto" : duxState["isLightMode"].toBool() ? "light" : "dark";  // dark is what it starts with, and then it says nothing
         clock = dux["clockFormat"].toString();
     } else if (gnomeLike) {
@@ -300,6 +401,14 @@ QJsonObject Computer::look()
     const QJsonObject facts{{"vendor", vendor}, {"product", product}, {"uefi", QDir("/sys/firmware/efi").exists()},
                             {"secure_boot", secure.size() > 4 && secure[4] == 1}, {"tpm", QFileInfo::exists("/sys/class/tpm/tpm0")}, {"nvidia", nvidia},
                             {"laptop", battery}, {"memory", memory}, {"x86_64", QSysInfo::currentCpuArchitecture() == "x86_64"}, {"system", QSysInfo::prettyProductName()},
-                            {"boot_key", bootKey(vendor, product)}};
-    return {{"answers", QJsonObject{{"system", system}, {"user", user}, {"screens", screens()}, {"wifi", networks()}, {"settings", settings}, {"extras", extras(lang, desktop)}}}, {"files", files}, {"facts", facts}};
+                            {"boot_key", bootKey(vendor, product)}, {"duxova", QSysInfo::productType() == "duxova"}};
+    QJsonObject answers{{"system", system}, {"user", user}, {"screens", screens()}, {"wifi", networks()}, {"settings", settings}, {"extras", extras(lang, desktop)}};
+    if (const QJsonObject shell = duxShell(dux, duxState); !shell.isEmpty()) {
+        answers["dux_shell"] = shell;
+        // Who has Dux Shell already, chose this desktop too.
+        for (const char *name : {"niri", "hyprland", "mango", "sway", "labwc", "scroll", "miracle", "umbriel"})
+            if (desktop.contains(QLatin1String(name), Qt::CaseInsensitive))
+                answers["desktop"] = QJsonObject{{"window_manager", name}};
+    }
+    return {{"answers", answers}, {"files", files}, {"facts", facts}};
 }
