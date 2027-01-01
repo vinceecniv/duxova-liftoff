@@ -22,5 +22,7 @@ QtObject {
     readonly property color errorInk: dark ? "#601410" : "#ffffff"
     readonly property string font: "Google Sans Flex"
     readonly property int quick: 160
+    // A warning and no refusal: the choice is that of the user. The installer and the Duxova app have the same rule.
+    function weak(text) { return text.length > 0 && (text.length < 8 || (/^\d+$/.test(text) && text.length < 12) || new Set(text).size < 4) }
     readonly property int calm: 320
 }

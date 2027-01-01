@@ -26,6 +26,8 @@ Item {
         { key: "power", icon: "bedtime", text: T.t("power"), value: power?.screen_off > 0 ? T.t("screen_after", Math.round(power.screen_off)) : power ? T.t("screen_never") : "" },
         { key: "theme", icon: ({ dark: "dark_mode", auto: "routine" })[a.settings?.theme] ?? "light_mode", text: T.t("theme"), value: a.settings?.theme ? T.t(a.settings.theme) : "" }
     ].filter(t => t.value)
+    // Below the others, over the whole width: most computers have none, and the names need room.
+    readonly property var extra: ({ key: "extras", icon: "extension", text: T.t("extras"), value: (a.extras ?? []).map(e => T.t("name_" + e)).join(", ") })
 
     property alias how: how
     How { id: how }
@@ -125,7 +127,7 @@ Item {
         Grid {
             id: grid
             visible: !L.plain
-            anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; topMargin: 20 }
+            anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: wide.visible ? wide.top : parent.bottom; topMargin: 16; bottomMargin: wide.visible ? 12 : 0 }
             columns: width > 560 ? 3 : 2
             spacing: 12
             readonly property int rows_: Math.max(3, Math.ceil(root.tiles.length / columns))
@@ -142,6 +144,16 @@ Item {
                     onToggled: on => L.take(modelData.key, on)
                 }
             }
+        }
+        Tile {
+            id: wide
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: 64
+            visible: !L.plain && !!what.value
+            opacity: grid.opacity
+            what: root.extra
+            on: !L.off.includes("extras")
+            onToggled: on => L.take("extras", on)
         }
     }
 }

@@ -71,6 +71,7 @@ Rectangle {
         visible: root.done
         middle: (root.width - box.width - box.side) / 2
         size: Math.min(170, middle * 1.1)
+        low: box.y + box.height
     }
 
     property alias ahead: ahead

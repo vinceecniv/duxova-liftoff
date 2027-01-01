@@ -2,7 +2,7 @@
 
 Prepares a computer for its liftoff to [Duxova](https://github.com/vinceecniv/Duxova). It looks at the system you have
 now, and makes a USB drive with Duxova that already knows your language, keyboard, Wi-Fi, wallpaper, photo, screens and
-energy settings. You choose what comes along. It also makes an ISO with your choices for a virtual machine.
+energy settings. It also sees what you use it for, such as Steam or typing Japanese, and Duxova then installs that by itself. You choose what comes along. It also makes an ISO with your choices for a virtual machine.
 
 Nothing of this leaves your computer: the choices go only to your drive. They are encrypted there, with a code that only you
 get to see (scrypt and AES-256-GCM), just as the passwords that you may choose in advance. An ISO for a virtual machine is not encrypted, because it installs without questions.

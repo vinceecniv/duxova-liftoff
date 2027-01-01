@@ -239,6 +239,8 @@ QJsonObject Liftoff::build(bool image) const
     }
     const auto add = [&out](const char *key, const QJsonObject &value) { if (!value.isEmpty()) out[key] = value; };
     add("system", system); add("user", user); add("desktop", desktop); add("disk", disk); add("settings", settings);
+    if (const QJsonArray extras = m_answers["extras"].toArray(); takes("extras") && !extras.isEmpty())
+        out["extras"] = extras;
     // A virtual machine has neither the screens nor the Wi-Fi of this computer.
     if (image) {
         if (m_answers["unattended"].toBool())

@@ -6,6 +6,7 @@ Item {
     property real middle: width / 2     // where the rocket goes up
     property real size: 150
     property bool rocket: true
+    property real low: 0                // the bottom of what is in front of the scene
     readonly property real time: clock.elapsedTime
     readonly property real risen: { const p = Math.min(1, Math.max(0, time - 0.3) / 7); return 1 - Math.pow(1 - p, 3) }
     readonly property real ground: height - 78
@@ -76,15 +77,21 @@ Item {
         x: root.middle - width / 2 + sway; y: root.nose + 8 * Math.sin(root.time * 1.1) * root.risen + (root.risen < 1 ? Math.sin(root.time * 60) * (1 - root.risen) * 1.2 : 0)
         body: Look.primary; window: Look.hero
     }
-    Bank { color: Look.dark ? "#8570bd" : "#f6efff"; low: 6; seed: 0 }
-    // Where it goes, in the clouds that it left.
+    // Where it goes: it comes up between the two banks of clouds. In a low window it stays beside the card.
     Image {
-        visible: root.rocket
+        id: name
+        readonly property real wide: Math.min(520, root.width * 0.5)
+        readonly property bool free: root.low + 16 < root.ground + 1 - wide / 3.67
+        readonly property real up: { const p = Math.min(1, Math.max(0, root.time - 1.2) / 2.6); return 1 - Math.pow(1 - p, 3) }
+        visible: root.rocket && up > 0
         source: Look.dark ? "qrc:/assets/wordmark-dark.svg" : "qrc:/assets/wordmark-light.svg"
-        sourceSize.height: 34
-        x: root.middle - width / 2; y: root.height - height - 20
-        opacity: Math.min(1, Math.max(0, root.time - 1.5))
+        width: free ? wide : Math.min(wide, root.middle * 2 - 72); height: width / 3.67
+        sourceSize: Qt.size(1040, 1040 / 3.67)
+        smooth: true; mipmap: true
+        x: (free ? root.width / 2 : root.middle) - width / 2
+        y: root.ground + 1 - height * up + 3 * Math.sin(root.time * 0.6) + (1 - up) * 40
     }
+    Bank { color: Look.dark ? "#8570bd" : "#f6efff"; low: 6; seed: 0 }
     Repeater {
         model: root.time < 7 ? root.confetti : []
         Rectangle {

@@ -1,12 +1,14 @@
 import QtQuick
 
-// Something to read while it works: first what is useful now, then what is coming.
+// Something to read while it works, two minutes of it: first what is useful now, then what is coming.
 Rectangle {
     id: root
     property int at: 0
     readonly property var all: [
-        { name: "files", icon: "drive_file_move" }, { name: "try", icon: "explore" }, { name: "colors", icon: "palette" },
-        { name: "apps", icon: "apps" }, { name: "undo", icon: "history" }, { name: "games", icon: "sports_esports" }
+        { name: "brave", icon: "favorite" }, { name: "files", icon: "drive_file_move" }, { name: "try", icon: "explore" },
+        { name: "space", icon: "search" }, { name: "strip", icon: "view_column" }, { name: "colors", icon: "palette" },
+        { name: "overview", icon: "grid_view" }, { name: "apps", icon: "apps" }, { name: "shell", icon: "dashboard" },
+        { name: "undo", icon: "history" }, { name: "clipboard", icon: "content_paste" }, { name: "games", icon: "sports_esports" }
     ].filter(s => s.name !== "files" || L.drive !== "image")
     readonly property var now: all[at % all.length]
     width: 440; height: 400; radius: 36

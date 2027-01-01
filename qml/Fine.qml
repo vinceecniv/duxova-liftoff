@@ -9,7 +9,7 @@ Item {
     readonly property var a: L.answers
     readonly property var sections: [
         { key: "system", icon: "language" }, { key: "account", icon: "person" }, { key: "wifi", icon: "wifi" },
-        { key: "looks", icon: "palette" }, { key: "screens", icon: "desktop_windows" }, { key: "power", icon: "bedtime" }, { key: "install", icon: "hard_drive" }]
+        { key: "looks", icon: "palette" }, { key: "screens", icon: "desktop_windows" }, { key: "power", icon: "bedtime" }, { key: "extras", icon: "extension" }, { key: "install", icon: "hard_drive" }]
     readonly property var times: [0, 1, 2, 3, 5, 10, 15, 20, 30, 60, 90, 120, 180].map(m => ({ value: m, text: m ? T.t("minutes", m) : T.t("never") }))
 
     function near(minutes) { return minutes > 0 ? times.slice(1).reduce((b, t) => Math.abs(t.value - minutes) < Math.abs(b.value - minutes) ? t : b).value : 0 }
@@ -67,7 +67,7 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         C.ScrollBar.vertical: C.ScrollBar { }
-        Loader { id: page; width: flick.width; sourceComponent: ({ system: system, account: account, wifi: wifi, looks: looks, screens: screens, power: power, install: install })[root.section]; onLoaded: flick.contentY = 0 }
+        Loader { id: page; width: flick.width; sourceComponent: ({ system: system, account: account, wifi: wifi, looks: looks, screens: screens, power: power, extras: extras, install: install })[root.section]; onLoaded: flick.contentY = 0 }
     }
 
     Component {
@@ -93,7 +93,7 @@ Item {
             Card {
                 Line { text: T.t("full_name"); off: "account"; Entry { label: T.t("full_name"); width: 280; text: root.a.user?.full_name ?? ""; onEdited: t => L.set("user.full_name", t || null) } }
                 Line { under: true; text: T.t("account_name"); more: T.t("account_name_more"); Entry { label: T.t("account_name"); width: 280; text: root.a.user?.name ?? ""; wrong: text && !L.goodAccountName(text); onEdited: t => L.set("user.name", t || null) } }
-                Line { under: true; text: T.t("password"); more: T.t("password_more"); Entry { label: T.t("password"); width: 280; secret: true; hint: T.t("later"); text: L.password; onEdited: t => L.password = t } }
+                Line { under: true; text: T.t("password"); more: T.t(Look.weak(L.password) ? "password_weak" : "password_more"); Entry { label: T.t("password"); width: 280; secret: true; hint: T.t("later"); text: L.password; onEdited: t => L.password = t } }
             }
             Card {
                 Line {
@@ -123,7 +123,8 @@ Item {
                         required property int index
                         readonly property var n: root.a.wifi[index] ?? {}
                         text: n.added ? "" : n.name ?? ""
-                        more: n.added ? "" : T.t("security_" + (n.security ?? "wpa"))
+                        readonly property bool short: !!n.take && n.security !== "open" && !!n.password && n.password.length < 8  // a rule of Wi-Fi itself
+                        more: short ? T.t("wifi_short") : n.added ? "" : T.t("security_" + (n.security ?? "wpa"))
                         Row {
                             spacing: 12
                             Entry { width: 180; visible: !!network.n.added; label: T.t("network"); hint: T.t("network"); Component.onCompleted: text = network.n.name ?? ""; onEdited: t => L.setNetwork(network.index, "name", t) }
@@ -232,6 +233,35 @@ Item {
         }
     }
     Component {
+        id: extras
+        Column {
+            id: wishes
+            spacing: 14
+            readonly property var chosen: root.a.extras ?? []
+            function choose(key, on) { L.set("extras", on ? [...chosen, key] : chosen.filter(e => e !== key)) }
+            Card { Line { text: T.t("extras"); more: T.t("extras_more"); off: "extras" } }
+            Card {
+                visible: !L.off.includes("extras")
+                Repeater {
+                    model: ["gaming", "input", "backup", "tailscale"]
+                    Line {
+                        id: extra
+                        required property string modelData
+                        text: T.t("extra_" + modelData); more: T.t("extra_" + modelData + "_more")
+                        Toggle { visible: extra.modelData !== "input"; label: extra.text; on: wishes.chosen.includes(extra.modelData); onToggled: on => wishes.choose(extra.modelData, on) }
+                        Row {
+                            visible: extra.modelData === "input"; spacing: 8
+                            Repeater {
+                                model: extra.modelData === "input" ? ["input-zh", "input-ja", "input-ko"] : []
+                                Action { required property string modelData; readonly property bool on: wishes.chosen.includes(modelData); kind: on ? "main" : "tint"; text: T.t("name_" + modelData); onClicked: wishes.choose(modelData, !on) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Component {
         id: install
         Column {
             id: installs
@@ -239,7 +269,7 @@ Item {
             readonly property var encrypt: root.a.disk?.encrypt
             Card {
                 Line { text: T.t("encrypt"); more: T.t("encrypt_more"); Segments { options: [{ value: "", text: T.t("later") }, { value: true, text: T.t("yes") }, { value: false, text: T.t("no") }]; value: installs.encrypt ?? ""; onChosen: v => L.set("disk.encrypt", v === "" ? null : v) } }
-                Line { visible: installs.encrypt !== false; text: T.t("passphrase"); more: T.t(L.drive === "image" ? "passphrase_more" : "passphrase_fine"); Entry { label: T.t("passphrase"); width: 260; secret: true; hint: T.t("later"); text: L.passphrase; onEdited: t => L.passphrase = t } }
+                Line { visible: installs.encrypt !== false; text: T.t("passphrase"); more: T.t(Look.weak(L.passphrase) ? "password_weak" : L.drive === "image" ? "passphrase_more" : "passphrase_fine"); Entry { label: T.t("passphrase"); width: 260; secret: true; hint: T.t("later"); text: L.passphrase; onEdited: t => L.passphrase = t } }
                 Line { visible: L.drive === "image"; text: T.t("unattended"); more: T.t("unattended_more"); Toggle { label: T.t("unattended"); on: !!root.a.unattended; onToggled: on => { L.set("unattended", on); L.set("disk.erase", on || null) } } }
             }
             Card {

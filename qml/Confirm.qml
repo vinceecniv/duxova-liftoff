@@ -7,7 +7,6 @@ C.Popup {
     property bool passwords: false  // its own page, so the question stays one question
     property bool same: true
     readonly property bool chosen: !!L.password || !!L.passphrase
-    readonly property bool valid: !first.wrong && !(second.visible && second.wrong)
     readonly property bool account: !L.off.includes("account")
     readonly property bool disk: L.answers.disk?.encrypt !== false
     readonly property var drive: L.drives.find(d => d.device === L.drive)
@@ -20,11 +19,17 @@ C.Popup {
     background: Rectangle { radius: 32; color: Look.raised }
     enter: Transition { NumberAnimation { property: "scale"; from: 0.94; to: 1; duration: Look.quick; easing.type: Easing.OutCubic } NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Look.quick } }
     onAboutToShow: { passwords = false; same = !account ? false : !L.passphrase || L.passphrase === L.password }
-    onClosed: if (!valid) { L.password = ""; L.passphrase = "" }  // half a password is no password
     function login(text) { L.password = text; if (same && disk) L.passphrase = text }
     onOpened: no.forceActiveFocus()
     // The stick left: then there is nothing to confirm.
     onDriveChanged: if (!drive) close()
+    component Weak: Row {
+        property bool shown
+        visible: shown
+        width: parent.width; spacing: 10; topPadding: 4
+        Symbol { y: parent.topPadding; icon: "warning"; filled: true; color: Look.error; font.pixelSize: 20 }
+        Words { width: parent.width - 30; text: T.t("password_weak"); font.pixelSize: 13; color: Look.error }
+    }
     contentItem: Column {
         spacing: 16
         Symbol { icon: root.passwords ? "key" : "usb"; filled: true; color: Look.primary; font.pixelSize: 36 }
@@ -42,7 +47,8 @@ C.Popup {
             width: parent.width; spacing: 6
             visible: root.passwords && root.account
             Words { text: T.t("password_login"); weight: 600; font.pixelSize: 14 }
-            Entry { id: first; width: parent.width; label: T.t("password_login"); hint: T.t("password_more"); secret: true; shown: true; wrong: text.length > 0 && text.length < (root.same && root.disk ? 8 : 6); text: L.password; onEdited: t => root.login(t); onAccepted: if (root.valid) root.passwords = false }
+            Entry { id: first; width: parent.width; label: T.t("password_login"); hint: T.t("password_more"); secret: true; shown: true; text: L.password; onEdited: t => root.login(t); onAccepted: root.passwords = false }
+            Weak { shown: Look.weak(first.text) }
         }
         Item {
             width: parent.width; height: Math.max(toggle.height, why.height)
@@ -60,13 +66,14 @@ C.Popup {
             width: parent.width; spacing: 6
             visible: root.passwords && root.disk && !root.same
             Words { text: T.t("passphrase"); weight: 600; font.pixelSize: 14 }
-            Entry { id: second; width: parent.width; label: T.t("passphrase"); hint: T.t("password_more"); secret: true; shown: true; wrong: text.length > 0 && text.length < 8; text: L.passphrase; onEdited: t => L.passphrase = t; onAccepted: if (root.valid) root.passwords = false }
+            Entry { id: second; width: parent.width; label: T.t("passphrase"); hint: T.t("password_more"); secret: true; shown: true; text: L.passphrase; onEdited: t => L.passphrase = t; onAccepted: root.passwords = false }
+            Weak { shown: Look.weak(second.text) }
         }
         Words { visible: root.passwords && root.disk; width: parent.width; font.pixelSize: 13; color: Look.soft; text: T.t("passphrase_lost") }
         Row {
             anchors.right: parent.right; topPadding: 8
             visible: root.passwords
-            Action { text: T.t("ready"); enabled: root.valid; onClicked: root.passwords = false }
+            Action { text: T.t("ready"); onClicked: root.passwords = false }
         }
         Row {
             anchors.right: parent.right; spacing: 8; topPadding: 8

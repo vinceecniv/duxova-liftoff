@@ -172,6 +172,31 @@ QString Computer::wifiPassword(const QString &name)
     return {};
 }
 
+// What this computer is used for, as far as Duxova has an extra for it. Nothing of it leaves the computer, except in the answers.
+static QJsonArray extras(const QString &language, const QString &desktop)
+{
+    QJsonArray out;
+    const auto any = [](const QStringList &paths) { return std::any_of(paths.begin(), paths.end(), [](const QString &p) { return QFileInfo::exists(p.startsWith('/') ? p : QDir::homePath() + "/" + p); }); };
+    if (any({".local/share/Steam", ".steam/steam", ".var/app/com.valvesoftware.Steam", "snap/steam", ".local/share/lutris", ".var/app/net.lutris.Lutris", ".config/heroic", ".var/app/com.heroicgameslauncher.hgl"}))
+        out.append("gaming");
+    // The methods to type with, by name: those of IBus in GNOME and elsewhere, and those of Fcitx.
+    QString methods = QString::fromUtf8(slurp(config("fcitx5/profile")));
+    if (desktop.contains("GNOME") || desktop.contains("Unity"))
+        methods += gnome("org.gnome.desktop.input-sources", "sources");
+    else if (!QStandardPaths::findExecutable("ibus").isEmpty())
+        methods += gnome("org.freedesktop.ibus.general", "preload-engines");
+    static const std::pair<const char *, QRegularExpression> typing[] = {
+        {"zh", QRegularExpression("pinyin|chewing|rime|wubi|shuangpin|cangjie|bopomofo|table:")}, {"ja", QRegularExpression("mozc|anthy|kkc|skk")}, {"ko", QRegularExpression("hangul")}};
+    for (const auto &[code, names] : typing)
+        if (language.startsWith(QLatin1String(code) + "_") || names.match(methods).hasMatch())
+            out.append(QString("input-") + code);
+    if (any({"/etc/systemd/system/multi-user.target.wants/tailscaled.service"}))
+        out.append("tailscale");
+    if (any({".var/app/org.gnome.World.PikaBackup", ".config/pika-backup"}))
+        out.append("backup");
+    return out;
+}
+
 static QString local(const QString &path)
 {
     const QString file = path.startsWith("file:") ? QUrl(path).toLocalFile() : path;
@@ -276,5 +301,5 @@ QJsonObject Computer::look()
                             {"secure_boot", secure.size() > 4 && secure[4] == 1}, {"tpm", QFileInfo::exists("/sys/class/tpm/tpm0")}, {"nvidia", nvidia},
                             {"laptop", battery}, {"memory", memory}, {"x86_64", QSysInfo::currentCpuArchitecture() == "x86_64"}, {"system", QSysInfo::prettyProductName()},
                             {"boot_key", bootKey(vendor, product)}};
-    return {{"answers", QJsonObject{{"system", system}, {"user", user}, {"screens", screens()}, {"wifi", networks()}, {"settings", settings}}}, {"files", files}, {"facts", facts}};
+    return {{"answers", QJsonObject{{"system", system}, {"user", user}, {"screens", screens()}, {"wifi", networks()}, {"settings", settings}, {"extras", extras(lang, desktop)}}}, {"files", files}, {"facts", facts}};
 }

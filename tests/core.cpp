@@ -145,12 +145,31 @@ private slots:
         QVERIFY(found["answers"]["system"]["time_zone"].isString());
         QVERIFY(!QJsonDocument(found).toJson().contains("password"));
     }
+    void findsExtras()
+    {
+        const QByteArray home = qgetenv("HOME"), desktop = qgetenv("XDG_CURRENT_DESKTOP"), lang = qgetenv("LANG");
+        QTemporaryDir other;
+        qputenv("HOME", other.path().toUtf8());
+        qputenv("XDG_CURRENT_DESKTOP", "test");
+        qputenv("LANG", "ko_KR.UTF-8");
+        QVERIFY(QDir(other.path()).mkpath(".var/app/com.valvesoftware.Steam") && QDir(other.path()).mkpath(".config/fcitx5"));
+        QFile profile(other.filePath(".config/fcitx5/profile"));
+        QVERIFY(profile.open(QIODevice::WriteOnly) && profile.write("[Groups/0/Items/1]\nName=mozc\n") > 0);
+        profile.close();
+        const QJsonArray found = Computer::look()["answers"].toObject()["extras"].toArray();
+        qputenv("HOME", home);
+        qputenv("XDG_CURRENT_DESKTOP", desktop);
+        qputenv("LANG", lang);
+        for (const char *extra : {"gaming", "input-ja", "input-ko"})
+            QVERIFY2(found.contains(extra), extra);
+        QVERIFY(!found.contains("input-zh") && !found.contains("backup"));
+    }
     void builds()
     {
         computer({{"system", QJsonObject{{"language", "nl_NL"}, {"time_zone", "Europe/Amsterdam"}, {"hostname", "pc"}}},
                   {"user", QJsonObject{{"name", "jane"}, {"full_name", "Jane"}}},
                   {"screens", QJsonArray{QJsonObject{{"id", "GSM7707"}, {"name", "LG"}, {"scale", 1.5}}}},
-                  {"settings", QJsonObject{{"clock", "24h"}, {"theme", "dark"}}},
+                  {"settings", QJsonObject{{"clock", "24h"}, {"theme", "dark"}}}, {"extras", QJsonArray{"gaming"}},
                   {"wifi", QJsonArray{QJsonObject{{"name", "Old"}, {"used", 1}, {"security", "wpa"}, {"password", "12345678"}}, QJsonObject{{"name", "Home"}, {"used", 9}, {"security", "wpa"}, {"password", "87654321"}}}}});
         Liftoff l;
         QJsonObject a = l.build(false);
@@ -170,7 +189,8 @@ private slots:
         a = l.build(true);
         QCOMPARE(a["disk"].toObject()["passphrase"].toString(), "open sesame");
         QVERIFY(!a.contains("wifi") && !a.contains("screens"));
-        for (const char *key : {"language", "account", "theme", "hostname", "wifi", "screens"})
+        QCOMPARE(a["extras"].toArray(), QJsonArray{"gaming"});
+        for (const char *key : {"language", "account", "theme", "hostname", "wifi", "screens", "extras"})
             l.take(key, false);
         l.set("disk", {});
         l.setProperty("passphrase", "");

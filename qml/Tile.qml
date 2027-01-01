@@ -5,7 +5,7 @@ Rectangle {
     id: root
     property var what
     property bool on: true
-    readonly property bool low: height < 132
+    readonly property bool low: height < 114
     signal toggled(bool on)
     radius: on ? 26 : 18
     color: on ? Look.tint : Look.card
