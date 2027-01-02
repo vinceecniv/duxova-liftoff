@@ -13,6 +13,7 @@
 #include <QTimer>
 #include <QTest>
 #include <QtEndian>
+#include <future>
 
 // A small disk image with a partition for the answers, as build/stage-iso.sh of Duxova makes it.
 static QString image(const QString &folder, const QString &name = "Duxova-45-20270101-x86_64.iso", bool right = true)
@@ -148,6 +149,89 @@ private slots:
         const QJsonObject found = Computer::look();
         QVERIFY(found["answers"]["system"]["time_zone"].isString());
         QVERIFY(!QJsonDocument(found).toJson().contains("password"));
+    }
+    void printers()
+    {
+        using namespace Computer;
+        // As avahi-browse says it, with a name in UTF-8, and an old printer that knows no pages.
+        const QList<Service> near = services(
+            "+;wlan0;IPv4;HP\\032Laser\\032\\0406B\\041;_ipps._tcp;local\n"
+            "=;wlan0;IPv6;HP\\032Laser\\032\\0406B\\041;_ipp._tcp;local;hp.local;fe80::1;631;\"pdl=image/urf\"\n"
+            "=;wlan0;IPv6;HP\\032Laser\\032\\0406B\\041;_ipps._tcp;local;hp.local;fe80::1;631;\"pdl=image/urf\"\n"
+            "=;wlan0;IPv4;HP\\032Laser\\032\\0406B\\041;_ipps._tcp;local;hp.local;192.168.1.2;631;\"UUID=36d47b8c-4b42-38d7-7749-7c97169fbe6a\" \"pdl=application/octet-stream,image/urf\" \"note=a;b\"\n"
+            "=;wlan0;IPv4;Caf\\195\\169;_ipp._tcp;local;cafe.local;192.168.1.3;631;\"pdl=image/pwg-raster\" \"air=username,password\"\n"
+            "=;wlan0;IPv4;Old;_ipp._tcp;local;old.local;192.168.1.4;631;\"pdl=application/postscript\"\n");
+        QCOMPARE(near.size(), 4);
+        QCOMPARE(near[1].name, "HP Laser (6B)");
+        QCOMPARE(near[1].address, "192.168.1.2");
+        QCOMPARE(near[2].name, "Café");
+        const QString hp = "dnssd://HP%20Laser%20(6B)._ipps._tcp.local/?uuid=36d47b8c-4b42-38d7-7749-7c97169fbe6a";
+        QStringList asked;
+        const auto ask = [&](const QString &host, int port, const QString &path) { asked.append(host + ":" + QString::number(port) + path); return host == "10.0.0.1" ? Reply::Ready : host == "10.0.0.2" ? Reply::Driver : host == "10.0.0.3" ? Reply::Account : Reply::Nothing; };
+        const auto usb = [](const QString &uri) { return uri.contains("New") ? "ready" : uri.contains("Off") ? "unplugged" : "driver"; };
+        const auto one = [&](const Queue &q, const QList<Service> &around) { const auto all = Computer::printers({q}, around, ask, usb); return all.isEmpty() ? QJsonObject() : all[0].toObject(); };
+        const auto state = [&](const QString &uri) { return one({"Q", "My printer", uri}, near)["state"].toString(); };
+        const auto uri = [&](const QString &from) { return one({"Q", "My printer", from}, near)["uri"].toString(); };
+        // The same printer, in every way that somebody can have set it up.
+        for (const char *from : {"dnssd://HP%20Laser%20(6B)._ipp._tcp.local/", "socket://192.168.1.2:9100", "lpd://hp.local/queue", "ipp://192.168.1.2/ipp/print", "hp:/net/HP_Laser?ip=192.168.1.2", "dnssd://Renamed._ipp._tcp.local/?uuid=36d47b8c-4b42-38d7-7749-7c97169fbe6a"})
+            QCOMPARE(uri(from), hp);
+        QCOMPARE(one({"HP_Laser_6B", "", "implicitclass://HP_Laser_6B/", false, true}, near), (QJsonObject{{"name", "HP_Laser_6B"}, {"state", "ready"}, {"uri", hp}, {"default", true}, {"take", true}}));
+        QVERIFY(asked.isEmpty());  // it told that already
+        QCOMPARE(state("socket://192.168.1.4"), "driver");
+        QCOMPARE(state("ipp://cafe.local/ipp/print"), "account");
+        QCOMPARE(state("smb://WORK/server/printer"), "account");
+        QCOMPARE(one({"Q", "", "ipp://10.0.0.1/", true}, {})["state"], QJsonValue("account"));
+        // One that says nothing about itself is asked.
+        QCOMPARE(uri("socket://10.0.0.1:9100"), "ipp://10.0.0.1/ipp/print");
+        QCOMPARE(uri("ipps://10.0.0.1:8443/printers/Office"), "ipps://10.0.0.1:8443/printers/Office");
+        QCOMPARE(asked, (QStringList{"10.0.0.1:631/ipp/print", "10.0.0.1:8443/printers/Office"}));
+        QCOMPARE(state("lpd://10.0.0.2/x"), "driver");
+        QVERIFY(uri("lpd://10.0.0.2/x").isEmpty());
+        QCOMPARE(state("ipp://10.0.0.3/ipp/print"), "account");
+        QCOMPARE(state("socket://10.0.0.9"), "try");
+        QCOMPARE(uri("dnssd://Gone%20one._pdl-datastream._tcp.local/"), "dnssd://Gone%20one._ipp._tcp.local/");
+        QCOMPARE(state("usb://HP/New"), "ready");
+        QCOMPARE(state("hp:/usb/Old"), "driver");
+        QCOMPARE(state("usb://HP/Off"), "unplugged");
+        for (const char *none : {"cups-pdf:/", "file:///dev/null", "hpfax:/net/x?ip=10.0.0.1"})
+            QVERIFY2(Computer::printers({{"Q", "", none}}, {}, ask, usb).isEmpty(), none);
+        // Nobody set one up: the one that is near, but not those of a whole office.
+        QCOMPARE(one({}, near)["uri"].toString(), hp);
+        QCOMPARE(Computer::printers({}, near, ask, usb).size(), 1);
+        QList<Service> office;
+        for (int i = 0; i < 4; i++) office.append({QString::number(i), "_ipp._tcp", "h", "a", 631, false, {{"pdl", "image/urf"}}});
+        QVERIFY(Computer::printers({}, office, ask, usb).isEmpty());
+        // In the answers only what Duxova can set up.
+        computer({{"printers", QJsonArray{QJsonObject{{"name", "A"}, {"uri", "ipp://a/"}, {"state", "ready"}, {"default", true}, {"take", true}}, QJsonObject{{"name", "B"}, {"uri", "ipp://b/"}, {"state", "try"}, {"take", false}}, QJsonObject{{"name", "C"}, {"state", "driver"}, {"take", true}}}}});
+        Liftoff l;
+        QCOMPARE(l.build(false)["printers"].toArray(), (QJsonArray{QJsonObject{{"name", "A"}, {"uri", "ipp://a/"}, {"default", true}}}));
+        l.take("printers", false);
+        QVERIFY(!l.build(false).contains("printers"));
+    }
+    void asksPrinters()
+    {
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        const auto says = [&](const QByteArray &reply) {
+            QByteArray got;
+            auto answer = std::async(std::launch::async, [port = server.serverPort()] { return Computer::askPrinter("127.0.0.1", port, "/ipp/print"); });
+            if (!server.hasPendingConnections()) server.waitForNewConnection(3000);
+            QTcpSocket *client = server.nextPendingConnection();
+            while (client && !got.contains("document-format-supported") && client->waitForReadyRead(2000)) got += client->readAll();
+            if (!got.startsWith("POST /ipp/print HTTP/1.1")) return Computer::Reply::Nothing;
+            client->write(reply);
+            client->waitForBytesWritten(1000);
+            client->disconnectFromHost();
+            delete client;
+            return answer.get();
+        };
+        QCOMPARE(says("HTTP/1.1 200 OK\r\n\r\n..document-format-supported..image/urf"), Computer::Reply::Ready);
+        QCOMPARE(says("HTTP/1.1 200 OK\r\n\r\n..document-format-supported..application/postscript"), Computer::Reply::Driver);
+        QCOMPARE(says("HTTP/1.1 401 Unauthorized\r\n\r\n"), Computer::Reply::Account);
+        QCOMPARE(says("HTTP/1.1 426 Upgrade Required\r\n\r\n"), Computer::Reply::Nothing);
+        const quint16 port = server.serverPort();
+        server.close();
+        QCOMPARE(Computer::askPrinter("127.0.0.1", port, "/ipp/print"), Computer::Reply::Driver);
     }
     void findsExtras()
     {

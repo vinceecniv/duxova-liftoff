@@ -31,11 +31,19 @@ Item {
         { key: "dux_shell", icon: "tune", text: "Dux Shell", value: a.dux_shell ? T.t("shell_short") : "" },
         { key: "extras", icon: "extension", text: T.t("extras"), value: (a.extras ?? []).map(e => T.t("name_" + e)).join(", ") }
     ].filter(t => t.value)
+    // In the last row of the others where that has a place left, or else below them.
+    readonly property var printer: {
+        const all = a.printers ?? [], along = all.filter(p => p.take && !Look.byHand(p)), self = all.filter(Look.byHand), names = list => list.map(p => p.name).join(", ")
+        return { key: "printers", icon: "print", text: T.t("printers"), more: T.t("printers"), stuck: all.length > 0 && self.length === all.length,
+            value: along.length ? names(along) : self.length ? T.t("printers_by_hand", names(self)) : "" }
+    }
     readonly property string notice: Look.shellNotice(a)
     signal otherLanguage()
 
     property alias how: how
+    property alias printers: printers
     How { id: how }
+    Printers { id: printers }
     Rectangle {
         id: hero
         readonly property bool low: root.height < 540
@@ -147,9 +155,13 @@ Item {
             // A large window gets more of them beside each other, not wider ones, and the last row as full as it can be.
             readonly property int most: Math.floor((width + 12) / 282)
             readonly property bool large: most > 3
-            readonly property var all: large ? [...root.tiles, ...root.wides] : root.tiles
+            readonly property int few: width > 560 ? 3 : 2
+            readonly property var extra: root.printer.value ? [root.printer] : []
+            readonly property bool room: root.tiles.length % few > 0
+            readonly property var all: large ? [...root.tiles, ...extra, ...root.wides] : room ? [...root.tiles, ...extra] : root.tiles
+            readonly property var below: large ? [] : room ? root.wides : [...extra, ...root.wides]
             columns: {
-                if (!large) return width > 560 ? 3 : 2
+                if (!large) return few
                 if (all.length <= most) return Math.max(1, all.length)
                 let best = most, full = 0
                 for (let n = most; n > 3 && (width + 12) / n - 12 <= 400; n--) {
@@ -168,8 +180,9 @@ Item {
                     width: Math.min(400, (grid.width - (grid.columns - 1) * 12) / grid.columns)
                     height: Math.min(168, (grid.height - (grid.rows_ - 1) * 12) / grid.rows_)
                     what: modelData
-                    on: !L.off.includes(modelData.key)
-                    onToggled: on => L.take(modelData.key, on)
+                    on: !modelData.stuck && !L.off.includes(modelData.key)
+                    onMore: printers.open()
+                    onToggled: on => modelData.stuck ? printers.open() : L.take(modelData.key, on)
                 }
             }
         }
@@ -177,16 +190,17 @@ Item {
             id: wide
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             height: 64; spacing: 12
-            visible: !L.plain && root.wides.length > 0 && !grid.large
+            visible: !L.plain && grid.below.length > 0
             opacity: grid.opacity
             Repeater {
-                model: root.wides
+                model: grid.below
                 Tile {
                     required property var modelData
-                    width: (wide.width - (root.wides.length - 1) * 12) / root.wides.length; height: 64
+                    width: (wide.width - (grid.below.length - 1) * 12) / grid.below.length; height: 64
                     what: modelData
-                    on: !L.off.includes(modelData.key)
-                    onToggled: on => L.take(modelData.key, on)
+                    on: !modelData.stuck && !L.off.includes(modelData.key)
+                    onMore: printers.open()
+                    onToggled: on => modelData.stuck ? printers.open() : L.take(modelData.key, on)
                 }
             }
         }

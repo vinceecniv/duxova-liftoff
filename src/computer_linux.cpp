@@ -14,6 +14,8 @@
 #include <QSysInfo>
 #include <QTimeZone>
 #include <QUrl>
+#include <QUrlQuery>
+#include <future>
 #include <pwd.h>
 #include <unistd.h>
 
@@ -195,6 +197,58 @@ static QJsonArray extras(const QString &language, const QString &desktop)
     if (any({".var/app/org.gnome.World.PikaBackup", ".config/pika-backup"}))
         out.append("backup");
     return out;
+}
+
+// A printer on USB that needs no driver has an interface for it (class 7, subclass 1, protocol 4: IPP over USB).
+static QString onUsb(const QString &uri)
+{
+    const QString serial = QUrlQuery(QUrl(uri)).queryItemValue("serial", QUrl::FullyDecoded);
+    const auto read = [](const QString &path) { return QString::fromUtf8(slurp(path)).trimmed(); };
+    const QDir devices("/sys/bus/usb/devices");
+    QString state = "unplugged";
+    for (const QString &name : devices.entryList({"*:*"}, QDir::Dirs | QDir::NoDotAndDotDot)) {
+        const QString one = devices.filePath(name);
+        if (read(one + "/bInterfaceClass") != "07" || (!serial.isEmpty() && read(devices.filePath(name.section(':', 0, 0)) + "/serial").compare(serial, Qt::CaseInsensitive) != 0))
+            continue;
+        if (read(one + "/bInterfaceSubClass") == "01" && read(one + "/bInterfaceProtocol") == "04")
+            return "ready";
+        state = "driver";
+    }
+    return state;
+}
+
+QJsonArray Computer::printersHere()
+{
+    if (QStandardPaths::findExecutable("lpstat").isEmpty())
+        return {};
+    // A second or two, and more than five when one of them has just been turned off.
+    auto safe = std::async(std::launch::async, [] { return ask("avahi-browse", {"-rpt", "_ipps._tcp"}, 8000); });
+    auto plain = std::async(std::launch::async, [] { return ask("avahi-browse", {"-rpt", "_ipp._tcp"}, 8000); });
+    const QString main = QString::fromUtf8(ask("lpstat", {"-d"})).section(": ", 1).trimmed();
+    QList<Computer::Queue> queues;
+    static const QRegularExpression device("^device for (.+?): (.+)$", QRegularExpression::MultilineOption), option("([\\w-]+)=(?:'((?:[^'\\\\]|\\\\.)*)'|(\\S*))");
+    for (auto all = device.globalMatch(QString::fromUtf8(ask("lpstat", {"-v"}))); all.hasNext() && queues.size() < 12;) {
+        const auto one = all.next();
+        Computer::Queue q{one.captured(1), {}, one.captured(2).trimmed(), false, one.captured(1) == main};
+        for (auto options = option.globalMatch(QString::fromUtf8(ask("lpoptions", {"-p", q.name}))); options.hasNext();) {
+            const auto o = options.next();
+            const QString value = o.captured(2).isEmpty() ? o.captured(3) : o.captured(2).remove('\\');
+            if (o.captured(1) == "printer-info") q.info = value;
+            if (o.captured(1) == "auth-info-required") q.account = value != "none" && !value.isEmpty();
+        }
+        queues.append(q);
+    }
+    QByteArray near = safe.get() + "\n" + plain.get();
+    // Without the program of Avahi, CUPS itself knows the ones that need no driver.
+    if (near.trimmed().isEmpty()) {
+        static const QRegularExpression found("^\\S+ network \\S+ (dnssd://\\S+)", QRegularExpression::MultilineOption);
+        static const QRegularExpression parts("^dnssd://(.+)\\.(_ipps?\\._tcp)\\.");
+        for (auto all = found.globalMatch(QString::fromUtf8(ask("lpstat", {"-l", "-e"}, 5000))); all.hasNext();) {
+            const auto one = parts.match(all.next().captured(1));
+            near += "=;net;IPv4;" + QUrl::fromPercentEncoding(one.captured(1).toUtf8()).toUtf8().replace('\\', "\\\\").replace(';', "\\059") + ";" + one.captured(2).toUtf8() + ";local;;;631;\"pdl=image/urf\"\n";
+        }
+    }
+    return Computer::printers(queues, Computer::services(near), Computer::askPrinter, onUsb);
 }
 
 // Without paths to files that only this computer has. What belongs to Duxova is there too.

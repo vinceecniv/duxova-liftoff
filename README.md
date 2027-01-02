@@ -1,8 +1,8 @@
 # Duxova Liftoff
 
 Prepares a computer for its liftoff to [Duxova](https://github.com/vinceecniv/Duxova). It looks at the system you have
-now, and makes a USB drive with Duxova that already knows your language, keyboard, Wi-Fi, wallpaper, photo, screens and
-energy settings. It also sees what you use it for, such as Steam or typing Japanese, and Duxova then installs that by itself. On a computer that has Dux Shell already, everything you
+now, and makes a USB drive with Duxova that already knows your language, keyboard, Wi-Fi, wallpaper, photo, screens,
+energy settings and printers. It also sees what you use it for, such as Steam or typing Japanese, and Duxova then installs that by itself. On a computer that has Dux Shell already, everything you
 made of it comes along too: bar, dock, widgets, shortcuts and plugins, but not what belongs to that one computer. You choose what comes along. It also makes an ISO with your choices for a virtual machine.
 
 Nothing of this leaves your computer: the choices go only to your drive. They are encrypted there, with a code that only you

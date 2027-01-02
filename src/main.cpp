@@ -63,7 +63,7 @@ int main(int argc, char *argv[])
                 }
             }
         });
-        QTimer::singleShot(arguments.value(at + 3).startsWith("done") ? 3400 : 2000, window, [=] { QCoreApplication::exit(window->grabWindow().save(arguments[at + 1]) ? 0 : 1); });
+        QTimer::singleShot(qEnvironmentVariableIntValue("LIFTOFF_WAIT") ? qEnvironmentVariableIntValue("LIFTOFF_WAIT") : arguments.value(at + 3).startsWith("done") ? 3400 : 2000, window, [=] { QCoreApplication::exit(window->grabWindow().save(arguments[at + 1]) ? 0 : 1); });
     }
     return app.exec();
 }

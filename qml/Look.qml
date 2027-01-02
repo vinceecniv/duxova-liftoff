@@ -32,7 +32,9 @@ QtObject {
     readonly property int calm: 320
     function left(minutes) { return minutes < 1 ? T.t("minute_left") : T.t("minutes_left", minutes) }
     // What happens with a thing that does not come along.
-    function without(key) { return T.t(["language", "keyboard", "account"].includes(key) ? "off_asked" : key === "wifi" ? "off_later" : "off_default") }
+    function without(key) { return T.t(["language", "keyboard", "account"].includes(key) ? "off_asked" : ["wifi", "printers"].includes(key) ? "off_later" : "off_default") }
+    // This printer does not come along: it needs a driver, or the account of an office.
+    function byHand(printer) { return ["driver", "account"].includes(printer.state) }
     // Duxova speaks every language, Dux Shell not yet. Who chose its language knows already.
     function shellNotice(answers) {
         const language = answers.dux_shell?.session?.locale || answers.system?.language, part = language && !L.off.includes("language") ? T.shell(language) : 100

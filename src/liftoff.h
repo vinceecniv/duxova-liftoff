@@ -2,6 +2,7 @@
 #pragma once
 #include <QElapsedTimer>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QObject>
@@ -126,6 +127,7 @@ private:
     QString m_version = LIFTOFF_VERSION;
     std::atomic<bool> m_cancelled = false;  // also read while copying
     QJsonObject m_facts, m_answers, m_files;
+    QJsonArray m_printers;
     QStringList m_off;
     QVariantList m_drives, m_images;
     QString m_drive, m_image, m_state = "home", m_problem, m_result, m_password, m_passphrase, m_target;

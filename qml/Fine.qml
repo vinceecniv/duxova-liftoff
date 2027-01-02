@@ -10,7 +10,9 @@ Item {
     readonly property var sections: [
         { key: "system", icon: "language", accent: "blue", from: "language" }, { key: "account", icon: "person", accent: "purple", from: "account" }, { key: "wifi", icon: "wifi", accent: "teal", from: "wifi" },
         { key: "looks", icon: "palette", accent: "pink", from: "theme" }, { key: "screens", icon: "desktop_windows", accent: "blue", from: "screens" }, { key: "power", icon: "bedtime", accent: "yellow", from: "power" },
+        ...(a.printers?.length ? [{ key: "printers", icon: "print", accent: "purple", from: "printers" }] : []),
         { key: "extras", icon: "extension", accent: "green", from: "extras" }, { key: "install", icon: "hard_drive", accent: "orange" }]
+    signal aboutPrinters()
     property var tiles: []  // of the simple page: what is there of each thing
     readonly property string version: { const v = L.releases[L.image]?.version ?? L.images.find(i => i.path === L.image)?.version; return v ? "Duxova " + v : "" }
     function chosen(key) { return L.off.includes(key) ? Look.without(key) : tiles.find(t => t.key === key)?.value ?? "" }
@@ -91,7 +93,7 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         C.ScrollBar.vertical: C.ScrollBar { }
-        Loader { id: page; width: flick.width; sourceComponent: ({ system: system, account: account, wifi: wifi, looks: looks, screens: screens, power: power, extras: extras, install: install })[root.section]; onLoaded: flick.contentY = 0 }
+        Loader { id: page; width: flick.width; sourceComponent: ({ system: system, account: account, wifi: wifi, looks: looks, screens: screens, power: power, printers: printers, extras: extras, install: install })[root.section]; onLoaded: flick.contentY = 0 }
     }
 
     Component {
@@ -255,6 +257,30 @@ Item {
                             text: T.t(modelData)
                             Picker { label: time.text; width: 180; options: root.times; empty: T.t("default"); value: time.now === undefined ? undefined : root.near(time.now); onChosen: v => L.set("settings.power." + kind.modelData + "." + time.modelData, v) }
                         }
+                    }
+                }
+            }
+        }
+    }
+    Component {
+        id: printers
+        Column {
+            spacing: 14
+            Card {
+                Line { text: T.t("printers"); more: T.t("printers_more"); off: "printers" }
+                Item { width: parent.width; height: 56; Action { kind: "plain"; icon: "info"; text: T.t("printers_what"); onClicked: root.aboutPrinters() } }
+            }
+            Card {
+                visible: !L.off.includes("printers")
+                Repeater {
+                    model: (root.a.printers ?? []).length
+                    Line {
+                        id: printer
+                        required property int index
+                        readonly property var p: root.a.printers[index] ?? {}
+                        text: p.name ?? ""
+                        more: T.t("printer_" + (p.state ?? "try")) + (p.default ? " · " + T.t("printer_default") : "")
+                        Toggle { visible: !Look.byHand(printer.p); label: printer.text; on: !!printer.p.take; onToggled: on => L.set("printers", root.a.printers.map((o, i) => i === printer.index ? Object.assign({}, o, { take: on }) : o)) }
                     }
                 }
             }

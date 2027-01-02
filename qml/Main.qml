@@ -15,7 +15,7 @@ C.ApplicationWindow {
     onModeChanged: L.plain = mode === "plain"
     // For the pictures and the tests.
     property string show: ""
-    onShowChanged: { if (show === "plain") mode = show; if (show.startsWith("fine-")) { mode = "fine"; fineView.section = show.slice(5) } if (show.startsWith("confirm")) confirm.open(); if (show === "confirm-passwords" || show === "confirm-two") confirm.passwords = true; if (show === "confirm-two") confirm.same = false; if (show === "confirm-weak") { confirm.passwords = true; L.password = L.passphrase = "kat" } if (show.startsWith("ahead-")) work.ahead.at = Number(show.slice(6)); if (show === "off") for (const key of ["language", "wifi", "screens", "theme"]) L.take(key, false); if (show.startsWith("about")) about.open(); if (show === "about-text") about.read(about.parts[1]); if (show === "how") simpleView.how.open(); if (show === "keys") work.keys.open(); if (show === "restart") work.restart.open() }
+    onShowChanged: { if (show === "plain") mode = show; if (show.startsWith("fine-")) { mode = "fine"; fineView.section = show.slice(5) } if (show.startsWith("confirm")) confirm.open(); if (show === "confirm-passwords" || show === "confirm-two") confirm.passwords = true; if (show === "confirm-two") confirm.same = false; if (show === "confirm-weak") { confirm.passwords = true; L.password = L.passphrase = "kat" } if (show.startsWith("ahead-")) work.ahead.at = Number(show.slice(6)); if (show === "off") for (const key of ["language", "wifi", "screens", "theme"]) L.take(key, false); if (["about", "about-text"].includes(show)) about.open(); if (show === "about-text") about.read(about.parts[1]); if (show === "about-printers") simpleView.printers.open(); if (show === "how") simpleView.how.open(); if (show === "keys") work.keys.open(); if (show === "restart") work.restart.open() }
 
     function begin() {
         if (L.drive === "image") saveAs.open(); else confirm.open()
@@ -70,7 +70,8 @@ C.ApplicationWindow {
             id: fineView
             anchors { left: parent.left; right: parent.right; top: top.bottom; bottom: bar.top; leftMargin: 24; rightMargin: 24; bottomMargin: 16 }
             visible: window.mode === "fine"
-            tiles: [...simpleView.tiles, ...simpleView.wides]
+            tiles: [...simpleView.tiles, simpleView.printer, ...simpleView.wides]
+            onAboutPrinters: simpleView.printers.open()
         }
         Bar {
             id: bar

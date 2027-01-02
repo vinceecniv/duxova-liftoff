@@ -50,6 +50,7 @@ Liftoff::Liftoff(QObject *parent) : QObject(parent)
 
 Liftoff::~Liftoff()
 {
+    QThreadPool::globalInstance()->waitForDone();  // what still looks around, such as for printers, answers this object
     delete m_download;
     delete m_updating;
     if (m_writer) {
@@ -84,6 +85,8 @@ void Liftoff::look()
     emit changed();
     const auto done = [this](const QJsonObject &found) {
         m_answers = found["answers"].toObject();
+        if (!m_printers.isEmpty())
+            m_answers["printers"] = m_printers;
         m_files = found["files"].toObject();
         m_facts = found["facts"].toObject();
         // The network in use last goes along; the others are there to choose.
@@ -118,6 +121,16 @@ void Liftoff::look()
     QThreadPool::globalInstance()->start([this, done] {
         const QJsonObject found = Computer::look();
         QMetaObject::invokeMethod(this, [done, found] { done(found); });
+    });
+    QThreadPool::globalInstance()->start([this] {
+        const QJsonArray found = Computer::printersHere();
+        QMetaObject::invokeMethod(this, [this, found] {
+            m_printers = found;
+            if (!m_looking && !found.isEmpty()) {
+                m_answers["printers"] = found;
+                emit changed();
+            }
+        });
     });
 }
 
@@ -275,6 +288,19 @@ QJsonObject Liftoff::build(bool image) const
         shell["settings"] = shellSettings;
         shell["session"] = session;
         out["dux_shell"] = shell;
+    }
+    if (takes("printers")) {
+        QJsonArray printers;
+        for (const auto value : m_answers["printers"].toArray()) {
+            QJsonObject printer = value.toObject();
+            if (!printer["take"].toBool() || printer["uri"].toString().isEmpty())  // one on a USB port is found by itself
+                continue;
+            printer.remove("take");
+            printer.remove("state");
+            printers.append(printer);
+        }
+        if (!printers.isEmpty())
+            out["printers"] = printers;
     }
     // A virtual machine has neither the screens nor the Wi-Fi of this computer.
     if (image) {

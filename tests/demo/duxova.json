@@ -99,7 +99,16 @@
      ]
     }
    }
-  }
+  },
+  "printers": [
+   {
+    "name": "HP OfficeJet Pro 9010",
+    "state": "ready",
+    "uri": "dnssd://HP%20OfficeJet%20Pro%209010._ipps._tcp.local/",
+    "default": true,
+    "take": true
+   }
+  ]
  },
  "files": {
   "wallpaper": "/src/tests/demo/beach.jpg",
