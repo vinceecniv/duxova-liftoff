@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 
 // A key, and a finger that keeps tapping it. With more than one key they take turns.
 Item {
@@ -34,9 +35,20 @@ Item {
         color: "transparent"; border.width: 3; border.color: Look.primary
         opacity: root.spread < 1 ? 1 - root.spread : 0
     }
-    Symbol {
-        x: 36 + 5 * (1 - root.down); y: 35 + 12 * (1 - root.down)
-        icon: "pan_tool_alt"; filled: true; font.pixelSize: 50; color: Look.text
-        style: Text.Outline; styleColor: Look.card
+    // The end of an index finger, as a drawing in lines. It comes from below; who shows it cuts it off there.
+    Shape {
+        x: 57 + 4 * (1 - root.down); y: 41 + 11 * (1 - root.down)
+        rotation: -20; transformOrigin: Item.TopLeft
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeWidth: 3; strokeColor: Look.text; fillColor: Look.surface
+            capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
+            PathSvg { path: "M-16 104C-15 84 -14 66 -14 50C-14 38 -13 26 -13 15C-13 5 -8 0 0 0C8 0 13 5 13 15C13 26 14 38 14 50C14 66 15 84 16 104" }
+        }
+        ShapePath {
+            strokeWidth: 2.2; strokeColor: Look.text; fillColor: "transparent"
+            capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
+            PathSvg { path: "M-7.5 19V12C-7.5 7 -4.5 5 0 5C4.5 5 7.5 7 7.5 12V19C5 22 -5 22 -7.5 19ZM-7 42Q0 45.5 7 42M-5 47.5Q0 50 5 47.5" }
+        }
     }
 }

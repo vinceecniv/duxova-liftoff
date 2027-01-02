@@ -55,17 +55,22 @@ Rectangle {
         visible: !root.done && !root.failed
         Item {
             anchors.horizontalCenter: parent.horizontalCenter
-            width: 260; height: 260
-            Ring { anchors.fill: parent; part: root.measured ? root.part : -1; line: 14; rest: Qt.alpha(Look.primary, 0.25) }
-            // Only the number: the ring says that it is a part of the whole.
+            width: 400; height: 260
+            // A ring for what comes first, and then the drive itself.
+            readonly property bool flows: root.now === "writing" || root.now === "verifying"
+            id: stage
+            Ring { anchors.centerIn: parent; width: 260; opacity: stage.flows ? 0 : 1; visible: opacity > 0; part: root.measured ? root.part : -1; line: 14; rest: Qt.alpha(Look.primary, 0.25); Behavior on opacity { NumberAnimation { duration: Look.calm } } }
+            Stream { y: 14; opacity: stage.flows ? 1 : 0; visible: opacity > 0; checking: root.now === "verifying"; file: L.drive === "image"; part: root.part; Behavior on opacity { NumberAnimation { duration: Look.calm } } }
+            // Only the number: the picture says that it is a part of the whole.
             Words {
                 id: number
-                anchors.centerIn: parent
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: stage.flows ? parent.height - height + 6 : (parent.height - height) / 2
                 visible: root.measured
                 text: Math.floor(root.part * 100); color: Look.heroInk; weight: 700; font.pixelSize: 76; font.letterSpacing: -2; font.features: ({ tnum: 1 })
                 Accessible.name: text + "%"
             }
-            Rocket { anchors.centerIn: parent; visible: !root.measured; width: 130; body: Look.primary; window: Look.hero }
+            Rocket { anchors.centerIn: parent; visible: !root.measured && !stage.flows; width: 130; body: Look.primary; window: Look.hero }
         }
         Column {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -150,7 +155,7 @@ Rectangle {
                             // The key to press, and what to look for in the menu that it opens: the name that the drive gives itself.
                             Rectangle {
                                 width: parent.width; height: Math.max(press.height, menu.height) + 24 + 12 * box.air; radius: 18; color: Look.card
-                                visible: step.index === 1
+                                visible: step.index === 1; clip: true  // the finger comes from below
                                 KeyPress { id: press; x: 16; anchors.verticalCenter: parent.verticalCenter; running: root.done && root.Window.active; keys: root.key ? [root.key] : ["F12", "F11", "F9", "Esc"] }
                                 Column {
                                     id: menu
