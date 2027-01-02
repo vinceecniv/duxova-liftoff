@@ -460,7 +460,7 @@ QJsonObject Computer::look()
     if (const QJsonObject shell = duxShell(dux, duxState); !shell.isEmpty()) {
         answers["dux_shell"] = shell;
         // Who has Dux Shell already, chose this desktop too.
-        for (const char *name : {"niri", "hyprland", "mango", "sway", "labwc", "scroll", "miracle", "umbriel"})
+        for (const char *name : {"niri", "hyprland", "mango", "sway", "labwc", "miracle", "umbriel"})
             if (desktop.contains(QLatin1String(name), Qt::CaseInsensitive))
                 answers["desktop"] = QJsonObject{{"window_manager", name}};
     }

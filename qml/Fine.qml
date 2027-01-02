@@ -183,7 +183,7 @@ Item {
                 Line { text: T.t("shell"); more: T.t("shell_more"); off: "dux_shell" }
             }
             Card {
-                Line { text: T.t("desktop"); more: T.t("desktop_more"); Picker { label: T.t("desktop"); width: 220; empty: T.t("later"); options: [{ value: "", text: T.t("later") }, ...["Niri", "Hyprland", "Mango", "Sway", "labwc", "Scroll", "Miracle", "Umbriel"].map(w => ({ value: w.toLowerCase(), text: w }))]; value: root.a.desktop?.window_manager ?? ""; onChosen: v => L.set("desktop.window_manager", v || null) } }
+                Line { text: T.t("desktop"); more: T.t("desktop_more"); Picker { label: T.t("desktop"); width: 220; empty: T.t("later"); options: [{ value: "", text: T.t("later") }, ...["Niri", "Hyprland", "Mango", "Sway", "labwc", "Miracle", "Umbriel"].map(w => ({ value: w.toLowerCase(), text: w }))]; value: root.a.desktop?.window_manager ?? ""; onChosen: v => L.set("desktop.window_manager", v || null) } }
             }
         }
     }
