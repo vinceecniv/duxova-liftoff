@@ -49,7 +49,7 @@ for file in [p for p in app.rglob("*") if binary(p)]:
 
 (usr / "bin/qt.conf").write_text("[Paths]\nPrefix=..\nPlugins=plugins\nQmlImports=qml\n")
 shutil.copy2(usr / "bin/qt.conf", usr / "libexec/duxova-liftoff/qt.conf"); (usr / "libexec/duxova-liftoff/qt.conf").write_text("[Paths]\nPrefix=../..\nPlugins=plugins\n")
-name = "io.github.vinceecniv.DuxovaLiftoff"
+name = "com.duxova.Liftoff"
 shutil.copy2(usr / f"share/applications/{name}.desktop", app); shutil.copy2(usr / f"share/icons/hicolor/scalable/apps/{name}.svg", app)
 (app / ".DirIcon").symlink_to(f"{name}.svg")
 shutil.copytree(here.parent / "LICENSES", usr / "share/licenses/duxova-liftoff"); shutil.copy2(here.parent / "LICENSE", usr / "share/licenses/duxova-liftoff")

@@ -15,7 +15,7 @@ int main(int argc, char *argv[])
     QGuiApplication app(argc, argv);
     app.setApplicationName("duxova-liftoff");
     app.setApplicationDisplayName(appName);
-    app.setDesktopFileName("io.github.vinceecniv.DuxovaLiftoff");
+    app.setDesktopFileName("com.duxova.Liftoff");
     app.setWindowIcon(QIcon(":/assets/icon.svg"));
     for (const char *font : {":/assets/fonts/GoogleSansFlex.ttf", ":/assets/fonts/Symbols.ttf", ":/assets/fonts/Code.ttf"})
         QFontDatabase::addApplicationFont(font);

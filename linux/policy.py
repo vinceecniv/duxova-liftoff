@@ -11,10 +11,10 @@ code = {"pt": "pt_BR", "zh": "zh_CN"}
 def action(name, description, key, program):
     language = lambda k: "" if k == "en" else ' xml:lang="' + code.get(k, k) + '"'
     lines = "\n".join(f"    <message{language(k)}>{escape(v)}</message>" for k, v in texts[key].items())
-    return f'''  <action id="io.github.vinceecniv.DuxovaLiftoff.{name}">
+    return f'''  <action id="com.duxova.Liftoff.{name}">
     <description>{description}</description>
 {lines}
-    <icon_name>io.github.vinceecniv.DuxovaLiftoff</icon_name>
+    <icon_name>com.duxova.Liftoff</icon_name>
     <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">{escape(sys.argv[1])}/{program}</annotate>
   </action>'''

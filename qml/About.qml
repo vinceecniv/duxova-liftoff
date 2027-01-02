@@ -48,8 +48,8 @@ C.Popup {
             Flow {
                 width: parent.width; spacing: 8
                 Action { icon: "language"; kind: "tint"; text: "duxova.com/liftoff"; onClicked: Qt.openUrlExternally("https://duxova.com/liftoff") }
-                Action { icon: "code"; kind: "card"; text: T.t("about_source"); onClicked: Qt.openUrlExternally("https://github.com/vinceecniv/duxova-liftoff") }
-                Action { icon: "bug_report"; kind: "card"; text: T.t("about_report"); onClicked: Qt.openUrlExternally("https://github.com/vinceecniv/duxova-liftoff/issues") }
+                Action { icon: "code"; kind: "card"; text: T.t("about_source"); onClicked: Qt.openUrlExternally("https://github.com/duxova/liftoff") }
+                Action { icon: "bug_report"; kind: "card"; text: T.t("about_report"); onClicked: Qt.openUrlExternally("https://github.com/duxova/liftoff/issues") }
             }
             Column {
                 width: parent.width; spacing: 4

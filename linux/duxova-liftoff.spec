@@ -4,7 +4,7 @@ Version:        0.1
 Release:        1%{?dist}
 Summary:        Make a USB drive with Duxova that already knows you
 License:        MIT AND Apache-2.0
-URL:            https://github.com/vinceecniv/duxova-liftoff
+URL:            https://github.com/duxova/liftoff
 Vendor:         Duxova
 Requires:       polkit efibootmgr util-linux qt6-qtsvg
 %global debug_package %{nil}
