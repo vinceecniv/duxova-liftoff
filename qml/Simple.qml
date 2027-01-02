@@ -141,7 +141,7 @@ Item {
             id: head
             visible: !L.plain
             width: parent.width; topPadding: 8; spacing: 4
-            Words { width: parent.width; text: T.t("along"); weight: 650; font.pixelSize: 24 }
+            Words { id: along; width: parent.width; text: T.t("along"); weight: 650; font.pixelSize: 24 }
             Words { width: parent.width; visible: L.looking || !root.notice; text: L.looking ? T.t("looking") : T.t("along_more"); color: Look.soft }
             Item {
                 visible: !L.looking && !!root.notice
@@ -154,12 +154,12 @@ Item {
                 }
             }
         }
-        // In the space that is there anyway, so nothing moves.
-        Busy { anchors { left: parent.left; right: parent.right; top: head.bottom; topMargin: 7 } on: !L.plain && (L.looking || L.searching) }
+        // Beside the title, in the middle of its height, so nothing moves.
+        Busy { x: along.implicitWidth + 24; y: along.y + (along.height - height) / 2 + 1; width: parent.width - x; on: !L.plain && (L.looking || L.searching) }
         Grid {
             id: grid
             visible: !L.plain
-            anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: wide.visible ? wide.top : parent.bottom; topMargin: 22; bottomMargin: wide.visible ? 12 : 0 }
+            anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: wide.visible ? wide.top : parent.bottom; topMargin: 16; bottomMargin: wide.visible ? 12 : 0 }
             spacing: 12
             // A large window gets more of them beside each other, not wider ones, and the last row as full as it can be.
             readonly property int most: Math.floor((width + 12) / 282)
@@ -167,8 +167,9 @@ Item {
             readonly property int few: width > 560 ? 3 : 2
             readonly property var extra: root.printer.value ? [root.printer] : []
             readonly property bool room: root.tiles.length % few > 0
-            readonly property var all: large ? [...root.tiles, ...extra, ...root.wides] : room ? [...root.tiles, ...extra] : root.tiles
-            readonly property var below: large ? [] : room ? root.wides : [...extra, ...root.wides]
+            readonly property bool together: large || root.tiles.length <= 2 * few  // few things: then a row below them would leave a hole
+            readonly property var all: together ? [...root.tiles, ...extra, ...root.wides] : room ? [...root.tiles, ...extra] : root.tiles
+            readonly property var below: together ? [] : room ? root.wides : [...extra, ...root.wides]
             columns: {
                 if (!large) return few
                 if (all.length <= most) return Math.max(1, all.length)
