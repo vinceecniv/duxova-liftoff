@@ -331,7 +331,9 @@ private slots:
             l.take(key, false);
         l.set("disk", {});
         l.setProperty("passphrase", "");
-        QCOMPARE(l.build(false), (QJsonObject{{"duxova_answers", 1}, {"made_with", "liftoff"}, {"desktop", QJsonObject{{"window_manager", "niri"}}}}));
+        a = l.build(false);
+        QCOMPARE(a.take("came_from").toString(), QSysInfo::productType());
+        QCOMPARE(a, (QJsonObject{{"duxova_answers", 1}, {"made_with", "liftoff"}, {"desktop", QJsonObject{{"window_manager", "niri"}}}}));
     }
     void picture()
     {

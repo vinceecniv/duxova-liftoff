@@ -302,6 +302,10 @@ QJsonObject Liftoff::build(bool image) const
         if (!printers.isEmpty())
             out["printers"] = printers;
     }
+    // For the certificate of who made the journey: "windows", "duxova", or the ID of another Linux.
+    static const QRegularExpression known("^[a-z0-9][a-z0-9._-]{0,39}$");
+    if (const QString from = QSysInfo::productType().toLower(); from != "unknown" && known.match(from).hasMatch())
+        out["came_from"] = from;
     // A virtual machine has neither the screens nor the Wi-Fi of this computer.
     if (image) {
         if (m_answers["unattended"].toBool())
