@@ -14,7 +14,7 @@ Rectangle {
     readonly property int side: slim ? 36 : low ? Math.min(44, height - 12) : height < 117 ? 40 : 44  // of the picture
     signal toggled(bool on)
     signal more()  // the "i", for what has something to explain
-    radius: on ? 26 : 18
+    radius: tap.pressed ? 14 : on ? 26 : 18
     color: on ? Look.tint : Look.card
     Behavior on color { ColorAnimation { duration: Look.quick } }
     Behavior on radius { NumberAnimation { duration: Look.quick } }
@@ -45,7 +45,7 @@ Rectangle {
         Words { width: parent.width; text: root.on || root.what.stuck ? root.what.value : Look.without(root.what.key); font.pixelSize: 13; color: Look.soft; elide: Text.ElideRight; wrapMode: Text.NoWrap }
     }
     Ring { visible: !!root.what.busy; anchors.centerIn: mark; width: 24; line: 3; swing: 0 }
-    Tap { visible: !root.what.busy; label: root.what.text + ": " + root.what.value; Accessible.role: Accessible.CheckBox; Accessible.checked: root.on; onPressedOn: root.toggled(!root.on) }
+    Tap { id: tap; visible: !root.what.busy; label: root.what.text + ": " + root.what.value; Accessible.role: Accessible.CheckBox; Accessible.checked: root.on; onPressedOn: root.toggled(!root.on) }
     Item {
         id: info
         visible: !!root.what.more && !root.what.busy

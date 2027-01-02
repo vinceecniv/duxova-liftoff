@@ -13,9 +13,11 @@ MouseArea {
     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
     activeFocusOnTab: enabled
     onClicked: pressedOn()
-    Keys.onSpacePressed: pressedOn()
-    Keys.onReturnPressed: pressedOn()
-    Keys.onEnterPressed: pressedOn()
+    onPressed: mouse => ripple.start(mouse.x, mouse.y)
+    Keys.onSpacePressed: byKey()
+    Keys.onReturnPressed: byKey()
+    Keys.onEnterPressed: byKey()
+    function byKey() { ripple.start(width / 2, height / 2); pressedOn() }
     Accessible.role: Accessible.Button
     Accessible.name: label
     Accessible.onPressAction: pressedOn()
@@ -24,8 +26,16 @@ MouseArea {
         anchors.fill: parent
         radius: root.radius
         color: root.ink
-        opacity: !root.enabled ? 0 : root.pressed ? 0.12 : root.containsMouse ? 0.07 : 0
+        opacity: !root.enabled ? 0 : root.containsMouse || root.pressed ? 0.07 : 0
         Behavior on opacity { NumberAnimation { duration: Look.quick } }
+    }
+    Loader {
+        id: ripple
+        property point from
+        function start(x, y) { active = false; from = Qt.point(x, y); active = true }
+        anchors.fill: parent
+        active: false
+        sourceComponent: Ripple { ink: root.ink; radius: root.radius; from: ripple.from; held: root.pressed; onOver: ripple.active = false }
     }
     Rectangle {
         anchors.fill: parent

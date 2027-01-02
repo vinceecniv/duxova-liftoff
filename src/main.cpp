@@ -52,6 +52,14 @@ int main(int argc, char *argv[])
         QTimer::singleShot(700, window, [=, &liftoff] {
             if (QStringList{"image", "plain-iso"}.contains(arguments.value(at + 2)))
                 liftoff.choose("image");
+            // A button that is held ("press:X,Y") or only clicked ("click:X,Y").
+            if (const QString show = arguments.value(at + 2); show.startsWith("press:") || show.startsWith("click:")) {
+                const QPointF point(show.section(':', 1).section(',', 0, 0).toDouble(), show.section(',', 1).toDouble());
+                const auto mouse = [window, point](QEvent::Type type, Qt::MouseButtons buttons) { QCoreApplication::postEvent(window, new QMouseEvent(type, point, window->mapToGlobal(point), Qt::LeftButton, buttons, Qt::NoModifier)); };
+                mouse(QEvent::MouseButtonPress, Qt::LeftButton);
+                if (show.startsWith("click:"))
+                    QTimer::singleShot(70, window, [mouse] { mouse(QEvent::MouseButtonRelease, Qt::NoButton); });
+            }
             window->setProperty("show", arguments.value(at + 2));
             if (const QString state = arguments.value(at + 3); !state.isEmpty()) {
                 const QString name = state.section(':', 0, 0), value = state.section(':', 1);
