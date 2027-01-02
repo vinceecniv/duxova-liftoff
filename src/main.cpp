@@ -24,12 +24,14 @@ int main(int argc, char *argv[])
     QGuiApplication app(argc, argv);
     app.setApplicationName("duxova-liftoff");
     app.setApplicationDisplayName(appName);
+    app.setApplicationVersion(LIFTOFF_VERSION);
     app.setDesktopFileName("com.duxova.Liftoff");
     app.setWindowIcon(QIcon(":/assets/icon.svg"));
     for (const char *font : {":/assets/fonts/GoogleSansFlex.ttf", ":/assets/fonts/Symbols.ttf", ":/assets/fonts/Code.ttf"})
         QFontDatabase::addApplicationFont(font);
 
     Liftoff liftoff;
+    app.installEventFilter(&liftoff);
     Texts texts;
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("L", &liftoff);

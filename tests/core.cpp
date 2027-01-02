@@ -682,6 +682,8 @@ private slots:
         };
         const auto state = [](const Liftoff &l) { return l.property("update").toMap()["state"].toString(); };
         const QByteArray sum = QCryptographicHash::hash(bytes(fresh), QCryptographicHash::Sha256).toHex();
+        const QByteArray metered = qgetenv("LIFTOFF_METERED");
+        qputenv("LIFTOFF_METERED", "1");  // then it only offers
         const auto offered = [&] { Liftoff l; QTest::qWait(150); return !l.property("update").toMap().isEmpty(); };
         offer("99.0", sum);
         QVERIFY(!offered());  // installed by a package
@@ -719,6 +721,48 @@ private slots:
             QTRY_COMPARE(state(l), "ready");
         }
         QCOMPARE(bytes(app), bytes(fresh));  // also without opening it again
+        // Without a limit it goes by itself: at once, or when it closes for who is busy already. And each version once.
+        qputenv("LIFTOFF_METERED", "0");
+        QSettings settings("duxova", "liftoff");
+        for (const bool busy : {false, true}) {
+            settings.remove("update");
+            settings.sync();
+            QFile::remove(app + ".ran");
+            offer("99.0", sum);
+            {
+                Liftoff l;
+                QEvent press(QEvent::MouseButtonPress);
+                if (busy)
+                    l.eventFilter(&l, &press);
+                if (busy) {
+                    QTRY_COMPARE(state(l), "ready");
+                    QCOMPARE(bytes(app), "old");
+                } else {
+                    QTRY_VERIFY(QFile::exists(app + ".ran"));
+                }
+            }
+            QCOMPARE(bytes(app), bytes(fresh));
+            QCOMPARE(QFile::exists(app + ".ran"), !busy);
+        }
+        offer("99.0", sum);
+        {
+            Liftoff l;
+            QTRY_VERIFY(!l.property("update").toMap().isEmpty());
+            QTest::qWait(200);
+            QCOMPARE(state(l), "");
+        }
+        QCOMPARE(bytes(app), "old");
+        // One that is not right changes nothing, and does not bother anybody.
+        offer("99.1", QByteArray(64, '0'));
+        {
+            Liftoff l;
+            QTRY_VERIFY(!l.property("update").toMap().isEmpty());
+            QTRY_COMPARE(state(l), "");
+            QVERIFY(!QFile::exists(app + ".new"));
+        }
+        QCOMPARE(bytes(app), "old");
+        settings.remove("update");
+        metered.isNull() ? qunsetenv("LIFTOFF_METERED") : qputenv("LIFTOFF_METERED", metered);
         qunsetenv("APPIMAGE");
     }
     void licenses()

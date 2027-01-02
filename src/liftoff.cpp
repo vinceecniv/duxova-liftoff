@@ -11,6 +11,7 @@
 #include <QNetworkInformation>
 #include <QNetworkReply>
 #include <QRegularExpression>
+#include <QEvent>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStorageInfo>
@@ -39,7 +40,7 @@ Liftoff::Liftoff(QObject *parent) : QObject(parent)
     m_canRestart = m_canStart = Windows::uefi();
 #endif
     if (!self().isEmpty())
-        QFile::remove(self() + ".old");  // Windows keeps the running one until it is closed
+        QTimer::singleShot(updated() ? 5000 : 0, this, [] { QFile::remove(self() + ".old"); });  // Windows keeps the running one until it is closed
     m_poll.setInterval(2000);
     connect(&m_poll, &QTimer::timeout, this, &Liftoff::findDrives);
     m_poll.start();
@@ -517,14 +518,24 @@ void Liftoff::findReleases()
                 m_releases[channel] = r.toVariantMap();
         }
         findUpdate(all["liftoff"].toObject());
-        // What is here already is good to go; otherwise the download starts while somebody looks around.
-        if (m_images.isEmpty() && m_releases.contains("stable")) {
+        if (m_images.isEmpty() && m_releases.contains("stable"))
             m_image = "stable";
-            if (!m_metered)
-                fetch("stable");
+        // First this app itself, which is small. Each version once: a mistake in the list must not open it again and again.
+        if (!m_update.isEmpty() && !m_metered && QSettings("duxova", "liftoff").value("update").toString() != m_update["version"].toString()) {
+            m_ownUpdate = true;
+            fetchUpdate();
+        } else {
+            fetchNewest();
         }
         emit changed();
     });
+}
+
+// What is here already is good to go; otherwise the download starts while somebody looks around.
+void Liftoff::fetchNewest()
+{
+    if (m_image == "stable" && m_images.isEmpty() && !m_metered && !m_download)
+        fetch("stable");
 }
 
 // ---------------------------------------------------------------- a newer version of this app
@@ -566,8 +577,25 @@ void Liftoff::fetchUpdate()
     connect(m_updating, &Download::done, this, [this, say](const QString &problem) {
         m_updating->disconnect(this);
         std::exchange(m_updating, nullptr)->deleteLater();
-        say(problem.isEmpty() ? "ready" : "failed", 1);
+        const bool own = std::exchange(m_ownUpdate, false);
+        say(problem.isEmpty() ? "ready" : own ? "" : "failed", 1);  // who did not ask for it has no use for an error
+        if (!own)
+            return;
+        if (problem.isEmpty() && !m_touched && m_state == "home")
+            reopen();
+        if (!m_closing)
+            fetchNewest();
     });
+}
+
+bool Liftoff::updated() { return QCoreApplication::arguments().contains("--updated"); }
+
+// Opening it again would take away what somebody chose, so then the new version waits until this one closes.
+bool Liftoff::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::KeyPress || event->type() == QEvent::TouchBegin)
+        m_touched = true;
+    return QObject::eventFilter(watched, event);
 }
 
 // Not earlier than when this one closes: until then its parts belong together.
@@ -575,6 +603,7 @@ bool Liftoff::useUpdate()
 {
     if (m_update["state"] != "ready")
         return false;
+    const QVariant version = m_update["version"];
     m_update.clear();
     const QString fresh = self() + ".new";
     std::error_code error;
@@ -583,10 +612,18 @@ bool Liftoff::useUpdate()
 #else
     QFile::setPermissions(fresh, QFile::permissions(self()));
 #endif
-    if (!error)
+    if (!error) {
         std::filesystem::rename(fresh.toStdU16String(), self().toStdU16String(), error);  // in one step
+#ifdef Q_OS_WIN
+        std::error_code back;
+        if (error)
+            std::filesystem::rename((self() + ".old").toStdU16String(), self().toStdU16String(), back);
+#endif
+    }
     if (error)
         QFile::remove(fresh);
+    else
+        QSettings("duxova", "liftoff").setValue("update", version);
     return !error;
 }
 
@@ -598,7 +635,8 @@ void Liftoff::reopen()
         emit changed();
         return;
     }
-    QProcess::startDetached(self(), {});
+    m_closing = true;
+    QProcess::startDetached(self(), {"--updated"});
     QCoreApplication::quit();
 }
 

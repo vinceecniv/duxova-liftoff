@@ -3095,6 +3095,24 @@
   "ko": "업데이트 중, %1",
   "zh": "正在更新，%1"
  },
+ "update_done": {
+  "en": "Updated to %1",
+  "nl": "Bijgewerkt naar %1",
+  "de": "Auf %1 aktualisiert",
+  "fr": "Mis à jour en %1",
+  "es": "Actualizado a la %1",
+  "it": "Aggiornato alla %1",
+  "pt": "Atualizado para %1",
+  "pl": "Zaktualizowano do %1",
+  "ru": "Обновлено до %1",
+  "uk": "Оновлено до %1",
+  "sv": "Uppdaterad till %1",
+  "hu": "Frissítve: %1",
+  "vi": "Đã cập nhật lên %1",
+  "ja": "%1に更新しました",
+  "ko": "%1(으)로 업데이트됨",
+  "zh": "已更新到 %1"
+ },
  "update_ready": {
   "en": "Reopen to finish",
   "nl": "Opnieuw openen",

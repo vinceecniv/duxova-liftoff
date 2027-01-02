@@ -69,8 +69,10 @@ tests/windows/core.sh            # the tests in there
 ```
 
 `releasesUrl` in `src/liftoff.h` is empty until there is a public ISO; `LIFTOFF_RELEASES` overrules it. The format is that
-of `tests/demo/releases.json`. Its key `liftoff` is the version of the app itself: at the start the AppImage or the `.exe` looks there, offers
-a newer one, downloads it next to itself, checks the SHA-256 and takes its own place when it closes.
+of `tests/demo/releases.json`. Its key `liftoff` is the version of the app itself: at the start the AppImage or the `.exe` looks there,
+downloads a newer one next to itself, checks the SHA-256, takes its own place and opens again. Who is busy already keeps the old one until it
+closes, and a connection with a limit only gets the offer. So the download on the website can stay the same file for a long time, which
+SmartScreen of Windows likes.
 
 ## Licences
 

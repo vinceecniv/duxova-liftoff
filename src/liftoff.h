@@ -62,6 +62,7 @@ class Liftoff : public QObject
     Q_PROPERTY(double part MEMBER m_part NOTIFY stateChanged)
     Q_PROPERTY(QString problem MEMBER m_problem NOTIFY stateChanged)
     Q_PROPERTY(QString result MEMBER m_result NOTIFY stateChanged)
+    Q_PROPERTY(bool updated READ updated CONSTANT)                    // this one was opened by the version before it
     Q_PROPERTY(QVariantMap update MEMBER m_update NOTIFY changed)     // of this app: version, state ("", busy, ready or failed) and part; empty without one
     Q_PROPERTY(bool released MEMBER m_released NOTIFY stateChanged)    // the drive that was made can be taken out
     Q_PROPERTY(bool canRestart MEMBER m_canRestart CONSTANT)
@@ -101,7 +102,9 @@ public:
     Q_INVOKABLE void skipCheck();                      // what was written is not read back; the answers always are
     Q_INVOKABLE void home();
     Q_INVOKABLE void finish();  // home, and the drive can be taken out
+    static bool updated();
     Q_INVOKABLE void fetchUpdate();
+    bool eventFilter(QObject *watched, QEvent *event) override;  // sees whether somebody did something already
     Q_INVOKABLE void reopen();   // as the new version
     Q_INVOKABLE void startFromDrive();
     Q_INVOKABLE void restart();
@@ -132,6 +135,7 @@ private:
     void findReleases();
     void findUpdate(const QJsonObject &newest);
     bool useUpdate();
+    void fetchNewest();
     static QString self();
     void foundPrinters(const QJsonArray &found);
     void prepared();
@@ -163,6 +167,7 @@ private:
     double m_part = -1, m_fetched = -1, m_speed = 0, m_fetchSpeed = 0, m_fetchBefore = 0;
     int m_minutes = -1, m_fetchMinutes = -1;
     QElapsedTimer m_measured, m_fetchMeasured;
+    bool m_ownUpdate = false, m_touched = false, m_closing = false;  // ownUpdate: nobody asked for the one that is on its way
     bool m_metered = false, m_waiting = false;  // waiting: the drive is made as soon as the download is there
     QTimer m_poll;
     QNetworkAccessManager m_net;
