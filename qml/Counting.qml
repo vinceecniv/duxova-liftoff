@@ -5,6 +5,9 @@ import QtQuick.Controls.Basic as C
 C.Popup {
     id: root
     readonly property var said: L.message("opened")
+    // For people: "nl" is sent, and "Nederlands" is shown. Qt calls these two after a country.
+    readonly property string language: ({ en: "English", es: "Español" })[said.language] ?? large(Qt.locale(said.language).nativeLanguageName)
+    function large(text) { return text.charAt(0).toUpperCase() + text.slice(1) }
     parent: C.Overlay.overlay
     x: parent ? Math.round((parent.width - width) / 2) : 0; y: parent ? Math.round((parent.height - height) / 2) : 0  // centerIn keeps a high one at the top
     width: 560
@@ -38,7 +41,11 @@ C.Popup {
                 }
             }
         }
-        Words { width: parent.width; color: Look.soft; font.pixelSize: 14; text: T.t("count_with", [root.said.system, root.said.language, root.said.version].join(", ")) }
+        Column {
+            width: parent.width; spacing: 3
+            Words { width: parent.width; color: Look.soft; font.pixelSize: 14; text: T.t("count_with", "").trim() }
+            Words { width: parent.width; weight: 600; font.pixelSize: 14; text: [root.large(root.said.system), root.language, root.said.version].join(" · ") }
+        }
         Row {
             width: parent.width; spacing: 12
             Symbol { icon: "shield"; filled: true; color: Look.primary; font.pixelSize: 22 }
