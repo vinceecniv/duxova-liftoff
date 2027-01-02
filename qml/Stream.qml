@@ -49,13 +49,13 @@ Item {
         id: plug
         visible: !root.file
         anchors { right: body.left; rightMargin: -2; verticalCenter: body.verticalCenter }
-        width: 34; height: 52; radius: 7; color: Look.dark ? "#a493d0" : "#a592cf"
-        Repeater { model: 2; Rectangle { required property int index; x: 9; y: index ? 31 : 11; width: 10; height: 10; radius: 2.5; color: Look.hero } }
+        width: 56; height: 54; radius: 6; color: Look.dark ? "#a493d0" : "#a592cf"
+        Repeater { model: 2; Rectangle { required property int index; x: 20; y: index ? 32 : 11; width: 12; height: 11; radius: 2.5; color: Look.hero } }
     }
     Rectangle {
         id: body
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-        width: root.file ? 128 : 164; height: root.file ? 136 : 96; radius: 26
+        width: root.file ? 128 : 154; height: root.file ? 136 : 96; radius: 26
         color: Look.dark ? "#6a53a6" : "#cdbcec"
         readonly property real level: root.written > 0.995 ? height - 12 : 7 + root.written * (height - 19)  // how high it stands
         // Three waves through each other, each with its own length, speed and direction. All come around with the tide.
