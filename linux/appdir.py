@@ -59,7 +59,8 @@ here=$(dirname "$(readlink -f "$0")")
 case "${1:-}" in
   --privileged-helper) shift; exec "$here/usr/libexec/duxova-liftoff/rpi-imager-writer" "$@" ;;
   --start-from-drive) shift; exec "$here/usr/libexec/duxova-liftoff/start-from-drive" "$@" ;;
-  *) export QT_QPA_PLATFORMTHEME=xdgdesktopportal  # light or dark of every desktop, and its own file dialog
+  *) export XKB_LOG_LEVEL=critical  # our libxkbcommon is older than the key names of a new system, and skips those
+     export QT_QPA_PLATFORMTHEME=xdgdesktopportal  # light or dark of every desktop, and its own file dialog
      exec "$here/usr/bin/duxova-liftoff" "$@" ;;
 esac
 '''); start.chmod(0o755)

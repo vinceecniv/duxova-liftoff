@@ -3,12 +3,15 @@
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QLoggingCategory>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickWindow>
 
 int main(int argc, char *argv[])
 {
+    // Qt registers twice with the desktop portal and complains about the second time.
+    QLoggingCategory::setFilterRules("qt.qpa.services.warning=false");
     QGuiApplication app(argc, argv);
     app.setApplicationName("duxova-liftoff");
     app.setApplicationDisplayName(appName);

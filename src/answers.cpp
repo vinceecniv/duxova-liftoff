@@ -149,6 +149,8 @@ QByteArray Answers::hash(const QString &password, QByteArray salt)
 
 QString Answers::picture(const QString &file, int side, qint64 most, bool square)
 {
+    if (file.isEmpty())
+        return {};
     QFile raw(file);
     if (!raw.open(QIODevice::ReadOnly) || raw.size() > (200 << 20))
         return {};
