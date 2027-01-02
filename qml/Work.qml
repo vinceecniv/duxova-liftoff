@@ -84,7 +84,7 @@ Rectangle {
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 10
-            Action { kind: root.now === "verifying" ? "plain" : "card"; text: T.t("cancel"); enabled: L.state !== "done"; onClicked: L.cancel() }
+            Action { kind: root.now === "verifying" ? "plain" : "card"; text: T.t("cancel"); enabled: L.state !== "done"; onClicked: stop.open() }
             Action { visible: root.now === "verifying"; kind: "card"; icon: "skip_next"; text: T.t("skip_check"); enabled: !skipped; property bool skipped: false; onVisibleChanged: skipped = false; onClicked: { skipped = true; L.skipCheck() } }
         }
     }
@@ -98,6 +98,8 @@ Rectangle {
     }
 
     property alias ahead: ahead
+    property alias stop: stop
+    Stop { id: stop }
     property alias keys: keys
     BootKeys { id: keys }
     property alias restart: restart
