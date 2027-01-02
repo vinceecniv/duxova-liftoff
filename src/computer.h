@@ -18,6 +18,11 @@ QString wifiPassword(const QString &name);
 QString bootKey(const QString &vendor, const QString &product);
 QVariantList bootKeys();  // of the common makes: [{name, kind, keys}]
 
+// A network from its profile in Windows: name, hidden, security and password; `locked` when only an administrator may read that.
+// Empty for a company or a school, with an account of its own: no password that we can pass on.
+QJsonObject network(const QByteArray &xml);
+QString queueName(const QString &name);  // the name that CUPS makes of a printer
+
 // A printer as somebody set it up here, and one that makes itself known on the network or on a USB port.
 struct Queue { QString name, info, uri; bool account = false, main = false; };
 struct Service { QString name, type, host, address; int port = 631; bool here = false; QHash<QString, QString> about; };

@@ -7,9 +7,17 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickWindow>
+#ifdef Q_OS_WIN
+#include "on_windows.h"
+int liftoffEngine(int argc, char **argv);  // engine/cli.cpp
+#endif
 
 int main(int argc, char *argv[])
 {
+#ifdef Q_OS_WIN
+    if (const auto code = Windows::task(argc, argv, liftoffEngine))
+        return *code;
+#endif
     // Qt registers twice with the desktop portal and complains about the second time.
     QLoggingCategory::setFilterRules("qt.qpa.services.warning=false");
     QGuiApplication app(argc, argv);
@@ -27,6 +35,10 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty("T", &texts);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.load(QUrl("qrc:/qml/Main.qml"));
+#ifdef Q_OS_WIN
+    if (!engine.rootObjects().isEmpty())
+        Windows::frame(qobject_cast<QWindow *>(engine.rootObjects().first()));
+#endif
 
     // duxova-liftoff --picture FILE [PART] [STATE]: for the tests and the documentation.
     const QStringList arguments = app.arguments();

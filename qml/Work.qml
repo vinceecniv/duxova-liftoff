@@ -80,7 +80,7 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(560, busy.room - 64); spacing: 8
             Words { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Look.heroInk; weight: 650; font.pixelSize: 28; text: T.t("step_" + (["preparing", "downloading", "writing", "verifying"].includes(root.now) ? root.now : "preparing")) }
-            Words { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Look.heroInk; text: T.t(root.now === "preparing" ? "step_permission" : L.drive === "image" ? "step_wait" : "step_keep") }
+            Words { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Look.heroInk; text: T.t(root.now === "preparing" ? (Qt.platform.os === "windows" ? "step_permission_windows" : "step_permission") : L.drive === "image" ? "step_wait" : "step_keep") }
             Words {  // keeps its place, so nothing moves when it is known
                 width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Look.heroInk; weight: 600; font.features: ({ tnum: 1 })
                 readonly property bool fetches: root.now === "downloading"

@@ -21,6 +21,11 @@
 #include <cmath>
 #include <filesystem>
 #include <utility>
+#ifdef Q_OS_WIN
+#include "on_windows.h"
+#include <windows.h>
+#include <shellapi.h>
+#endif
 
 static const QStringList channels = {"stable", "testing"};
 
@@ -30,6 +35,8 @@ Liftoff::Liftoff(QObject *parent) : QObject(parent)
     m_canRestart = QDir("/sys/firmware/efi").exists() && !QStandardPaths::findExecutable("systemctl").isEmpty();
     m_canStart = m_canRestart && QFile::exists(starter()) && !QStandardPaths::findExecutable("pkexec").isEmpty()
         && !QStandardPaths::findExecutable("efibootmgr", {"/usr/sbin", "/usr/bin", "/sbin"}).isEmpty();
+#elif defined(Q_OS_WIN)
+    m_canRestart = m_canStart = Windows::uefi();
 #endif
     if (!self().isEmpty())
         QFile::remove(self() + ".old");  // Windows keeps the running one until it is closed
@@ -72,11 +79,25 @@ QString Liftoff::engine() const
     const QString other = qEnvironmentVariable("LIFTOFF_ENGINE");
     if (!other.isEmpty())
         return other;
+#ifdef Q_OS_WIN
+    return QCoreApplication::applicationFilePath();  // it is in the app itself
+#endif
     for (const QString &path : {QCoreApplication::applicationDirPath() + "/liftoff-engine", QCoreApplication::applicationDirPath() + "/../libexec/duxova-liftoff/liftoff-engine"})
-        for (const QString &end : {QString(), QString(".exe")})
-            if (QFileInfo(path + end).isFile())
-                return path + end;
+        if (QFileInfo(path).isFile())
+            return path;
     return "liftoff-engine";
+}
+
+// Only Windows asks for an administrator here; on Linux the engine has a helper that asks.
+QStringList Liftoff::engineArguments(const QStringList &arguments, bool administrator) const
+{
+#ifdef Q_OS_WIN
+    if (!qEnvironmentVariableIsSet("LIFTOFF_ENGINE"))
+        return (administrator ? QStringList{"--elevated", "--engine"} : QStringList{"--engine"}) + arguments;
+#else
+    Q_UNUSED(administrator);
+#endif
+    return arguments;
 }
 
 // ---------------------------------------------------------------- counting
@@ -271,6 +292,9 @@ QVariantList Liftoff::bootKeys() const { return Computer::bootKeys(); }
 
 bool Liftoff::tiling() const
 {
+#ifdef Q_OS_WIN
+    return Windows::roundCorners();
+#endif
     static const QStringList known{"niri", "hyprland", "sway", "mango", "scroll", "miracle-wm", "river", "umbriel"};
     const QStringList names = qEnvironmentVariable("XDG_CURRENT_DESKTOP").toLower().split(QChar(':'));
     return std::any_of(names.begin(), names.end(), [](const QString &name) { return known.contains(name); });
@@ -423,9 +447,10 @@ void Liftoff::findDrives()
     connect(process, &QProcess::finished, this, [this, process] {
         QVariantList found = QJsonDocument::fromJson(process->readAllStandardOutput()).object()["drives"].toArray().toVariantList();
         static const QRegularExpression twice("^(\\S+) (?=\\1\\b)", QRegularExpression::CaseInsensitiveOption);  // many makers put their name in both parts
+        static const QRegularExpression usb(" USB Device$");  // Windows puts that behind all of them
         for (QVariant &d : found) {
             QVariantMap drive = d.toMap();
-            drive["name"] = drive["name"].toString().remove(twice);
+            drive["name"] = drive["name"].toString().remove(twice).remove(usb);
             d = drive;
         }
         process->setObjectName({});
@@ -441,7 +466,7 @@ void Liftoff::findDrives()
             m_drive = found.size() == 1 ? found[0].toMap()["device"].toString() : QString();
         emit drivesChanged();
     });
-    process->start(engine(), {"drives"}, QIODevice::ReadOnly);
+    process->start(engine(), engineArguments({"drives"}, false), QIODevice::ReadOnly);
 }
 
 void Liftoff::choose(const QString &drive)
@@ -819,7 +844,7 @@ void Liftoff::writeDrive(const QString &image)
     };
     connect(m_writer, &QProcess::finished, this, [ended](int code, QProcess::ExitStatus status) { ended(status == QProcess::NormalExit && code == 0); });
     connect(m_writer, &QProcess::errorOccurred, this, [ended](QProcess::ProcessError error) { if (error == QProcess::FailedToStart) ended(false); });
-    m_writer->start(engine(), {"write", image, m_drive, "--tail", m_tail->fileName(), QString::number(place->offset)});
+    m_writer->start(engine(), engineArguments({"write", image, m_drive, "--tail", m_tail->fileName(), QString::number(place->offset)}, true));
 }
 
 void Liftoff::writeImage(const QString &image)
@@ -900,15 +925,23 @@ void Liftoff::startFromDrive()
         const bool refused = code == 126 || code == 127;  // no password given: then nothing happens
         m_starting = code == 0 || refused ? "" : "failed";
         if (code == 0)
+#ifdef Q_OS_WIN
+            QProcess::startDetached("shutdown", {"/r", "/t", "0"});
+#else
             QProcess::startDetached("systemctl", {"reboot"});
+#endif
         else
             qWarning("%s", process->readAllStandardError().trimmed().constData());
         emit changed();
     };
     connect(process, &QProcess::finished, this, [ended](int code, QProcess::ExitStatus status) { ended(status == QProcess::NormalExit ? code : 1); });
     connect(process, &QProcess::errorOccurred, this, [ended](QProcess::ProcessError error) { if (error == QProcess::FailedToStart) ended(1); });
+#ifdef Q_OS_WIN
+    process->start(self(), {"--elevated", "--start-from-drive", m_made});
+#else
     // The system cannot look inside a running AppImage as administrator, so that starts itself again.
     process->start("pkexec", self().isEmpty() ? QStringList{starter(), m_made} : QStringList{self(), "--start-from-drive", m_made});
+#endif
     process->write(m_code.toLatin1() + "\n");  // not as an argument: everybody can see those
     process->closeWriteChannel();
 }
@@ -918,5 +951,7 @@ void Liftoff::restart()
 #ifdef Q_OS_LINUX
     // Into the settings of the computer itself, where somebody chooses the stick.
     QProcess::startDetached("systemctl", {"reboot", "--firmware-setup"});
+#elif defined(Q_OS_WIN)
+    ShellExecuteW(nullptr, L"runas", L"shutdown.exe", L"/r /fw /t 0", nullptr, SW_HIDE);  // only an administrator may ask for it
 #endif
 }

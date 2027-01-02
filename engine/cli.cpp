@@ -2,18 +2,17 @@
 // The engine of Duxova Liftoff: Raspberry Pi Imager without its interface. Replaces cli.cpp of Imager.
 //
 //   liftoff-engine drives                                    the drives to write to
-//   liftoff-engine wifi                                      the network in use, with its password (not on Linux)
 //   liftoff-engine write SOURCE DEVICE [--sha256 HASH] [--tail FILE OFFSET]
 //
 // Everything it says is one JSON object per line on stdout. --tail puts a file at a place in the image, after the
-// image is verified. Closing stdin cancels.
+// image is verified. Closing stdin cancels. On Windows it is a part of the app itself: see src/on_windows.h.
 #include "cli.h"
+#include "curlnetworkconfig.h"
 #include "devicewrapper.h"
 #include "downloadthread.h"
 #include "drivelist/drivelist.h"
 #include "imagewriter.h"
 #include "drivelistmodel.h"
-#include "wlancredentials.h"
 #include <QCoreApplication>
 #include <QFile>
 #include <QFileInfo>
@@ -77,14 +76,6 @@ static int drives()
     return 0;
 }
 
-static int wifi()
-{
-    auto *credentials = WlanCredentials::instance();
-    const QByteArray name = credentials ? credentials->getSSID() : QByteArray();
-    say({{"name", QString::fromUtf8(name)}, {"password", name.isEmpty() ? QString() : QString::fromUtf8(credentials->getPSKForSSID(name))}});
-    return 0;
-}
-
 static double speed = 0;  // bytes per second in this step, as the writer measures it, without the jumps
 
 int Cli::run()
@@ -93,10 +84,8 @@ int Cli::run()
     const QString command = arguments.isEmpty() ? QString() : arguments.takeFirst();
     if (command == "drives")
         return drives();
-    if (command == "wifi")
-        return wifi();
     if (command != "write" || arguments.size() < 2) {
-        fprintf(stderr, "liftoff-engine drives | wifi | write SOURCE DEVICE [--sha256 HASH] [--tail FILE OFFSET]\n");
+        fprintf(stderr, "liftoff-engine drives | write SOURCE DEVICE [--sha256 HASH] [--tail FILE OFFSET]\n");
         return 2;
     }
 
@@ -151,7 +140,11 @@ int Cli::run()
     _imageWriter->setSrc(url, url.isLocalFile() ? QFileInfo(source).size() : 0, 0, hash);
     _imageWriter->setDst(device);
     _imageWriter->setVerifyEnabled(true);
+#ifdef Q_OS_WIN
+    _imageWriter->setEjectEnabled(false);  // a drive that is ejected there is gone for the firmware too, until somebody pulls it out
+#else
     _imageWriter->setEjectEnabled(true);
+#endif
 
     std::thread([this] {
         // A line skips the check of what was written; the end of the input stops everything.
@@ -203,3 +196,12 @@ void Cli::_printProgress(const QByteArray &step, QVariant now, QVariant total)
 }
 
 void Cli::_clearLine() { }
+
+#ifdef Q_OS_WIN
+int liftoffEngine(int argc, char **argv)
+{
+    CurlNetworkConfig::ensureInitialized();
+    Cli cli(argc, argv);
+    return cli.run();
+}
+#endif

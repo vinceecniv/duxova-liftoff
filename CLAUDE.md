@@ -8,4 +8,5 @@ Start with README.md. The owner decided: calm and one button in the simple mode,
 - A new symbol in the screens needs `assets/fonts.sh` (in the container), or it shows as text.
 - QML: no property names that start with "on" and a capital; no masks or effects, so it works without a graphics card.
 - Never write to a drive without the one question before it. The engine refuses drives of the system once more.
+- Windows: `windows/build.sh`, and `tests/windows/vm.sh` to try it. The VM and a build with more than 4 jobs do not fit in 15 GB of memory together.
 - Secrets (Wi-Fi passwords) are asked from the system only when the button is pressed, and never logged.

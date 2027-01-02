@@ -10,7 +10,7 @@
 computer you have now. It looks at how that is set up and makes a USB drive with Duxova that brings it along, so the new system
 feels like yours from the first start.
 
-> **Status: development.** It works on Linux; Windows comes next, macOS later. There is no download yet, because Duxova itself has no public release.
+> **Status: development.** It works on Linux and on Windows 11, there tested in a virtual machine; macOS comes later. There is no download yet, because Duxova itself has no public release.
 
 ## What comes along
 
@@ -49,6 +49,7 @@ It also makes a **plain drive** with nothing of you on it, and an **ISO with you
 | `qml/` | The screens, in Qt Quick, with our own parts |
 | `src/` | `computer*` looks at this computer, `answers` writes the [answer file](https://github.com/duxova/duxova/blob/main/docs/answers.md), `download` fetches the ISO, `liftoff` ties it together |
 | `engine/` | [Raspberry Pi Imager](https://github.com/raspberrypi/rpi-imager) without its interface: it writes and verifies the drive. `get.sh` fetches the exact version, `patch.py` adds our command line and turns its statistics off |
+| `windows/` | One `.exe` for Windows, built on Linux. The engine is a part of it; only what writes the drive runs as administrator (`src/on_windows.h`) |
 | `linux/` | The installation on Linux. `start-from-drive` lets the firmware start from the new drive once, without a key |
 | `i18n/texts.json` | Every text, in 16 languages |
 | `i18n/shell.json` | How much of Dux Shell itself is translated, for the remark under 80%. `i18n/shell.py` counts it again; do that for every new version of Dux Shell |
@@ -62,14 +63,17 @@ tests/readme.sh                  # the pictures above, in docs/
 linux/appimage.sh                # one file that runs on every Linux without an installation, in out/
 tests/distros.sh                 # start that file on six distributions
 linux/rpm.sh                     # a package for Fedora, for our own tests
+windows/build.sh                 # one file for Windows, in out/. The first time it also builds Qt, half an hour
+tests/windows/vm.sh              # Windows 11 in a virtual machine with a TPM, Secure Boot and a USB stick
+tests/windows/core.sh            # the tests in there
 ```
 
 `releasesUrl` in `src/liftoff.h` is empty until there is a public ISO; `LIFTOFF_RELEASES` overrules it. The format is that
-of `tests/demo/releases.json`. Its key `liftoff` is the version of the app itself: at the start the AppImage looks there, offers
+of `tests/demo/releases.json`. Its key `liftoff` is the version of the app itself: at the start the AppImage or the `.exe` looks there, offers
 a newer one, downloads it next to itself, checks the SHA-256 and takes its own place when it closes.
 
 ## Licences
 
 The app is MIT. The engine is Raspberry Pi Imager, © Raspberry Pi Ltd, Apache-2.0, with our changes in `engine/`. This
 project is not connected to Raspberry Pi Ltd. Google Sans Flex and Fira Code are OFL 1.1, Material Symbols Apache-2.0. The AppImage
-brings Qt along, LGPL-3.0. See `LICENSES/`; the app shows them behind its logo.
+and the `.exe` bring Qt along, LGPL-3.0. See `LICENSES/`; the app shows them behind its logo.

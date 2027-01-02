@@ -4,6 +4,7 @@
 #include <QTcpSocket>
 #include <QUrl>
 #include <QUrlQuery>
+#include <QXmlStreamReader>
 #include <algorithm>
 
 QString Computer::bootKey(const QString &vendor, const QString &product)
@@ -63,6 +64,36 @@ QJsonObject Computer::edid(const QByteArray &data)
     return out;
 }
 
+QJsonObject Computer::network(const QByteArray &xml)
+{
+    QXmlStreamReader reader(xml);
+    QStringList path;
+    QString name, kind, password;
+    bool hidden = false, locked = false;
+    while (!reader.atEnd()) {
+        switch (reader.readNext()) {
+        case QXmlStreamReader::StartElement: path.append(reader.name().toString()); break;
+        case QXmlStreamReader::EndElement: path.removeLast(); break;
+        case QXmlStreamReader::Characters: {
+            if (path.isEmpty() || reader.isWhitespace()) break;
+            const QString text = reader.text().toString(), at = path.last();
+            if (at == "name" && path.value(path.size() - 2) == "SSID" && name.isEmpty()) name = text;
+            else if (at == "nonBroadcast") hidden = text == "true";
+            else if (at == "authentication" && kind.isEmpty()) kind = text;  // the second one is for an older card
+            else if (at == "encryption" && text == "WEP") kind = "WEP";  // nobody should, and Duxova does not
+            else if (at == "protected") locked = text == "true";
+            else if (at == "keyMaterial") password = text;
+            break;
+        }
+        default: break;
+        }
+    }
+    const QString security = kind == "open" || kind == "OWE" ? "open" : kind == "WPA3SAE" ? "wpa3" : kind == "WPA2PSK" || kind == "WPAPSK" ? "wpa" : "";
+    if (reader.hasError() || name.isEmpty() || security.isEmpty())
+        return {};
+    return {{"name", name}, {"hidden", hidden}, {"security", security}, {"password", locked ? QString() : password}, {"locked", locked}};
+}
+
 // ---------------------------------------------------------------- printers
 
 // Without a driver a computer sends one of these; AirPrint and IPP Everywhere both ask for them.
@@ -100,8 +131,7 @@ QList<Computer::Service> Computer::services(const QByteArray &browsed)
     return out;
 }
 
-// The name that CUPS makes of it.
-static QString queueName(const QString &name)
+QString Computer::queueName(const QString &name)
 {
     static const QRegularExpression other("[^A-Za-z0-9]+"), edges("^_+|_+$");
     return QString(name).replace(other, "_").remove(edges);
@@ -213,7 +243,12 @@ Computer::Reply Computer::askPrinter(const QString &host, int port, const QStrin
     body += char(3);
     QTcpSocket socket;
     socket.connectToHost(host, quint16(port));
-    if (!socket.waitForConnected(1500))
+#ifdef Q_OS_WIN
+    const int patience = 5000;  // it tries three times before it says that it was refused: two seconds, or more when it is busy
+#else
+    const int patience = 1500;
+#endif
+    if (!socket.waitForConnected(patience))
         // It is there, but does not listen: that is an answer too.
         return socket.error() == QAbstractSocket::ConnectionRefusedError ? Reply::Driver : Reply::Nothing;
     socket.write("POST " + at + " HTTP/1.1\r\nHost: " + to + ":" + QByteArray::number(port) + "\r\nContent-Type: application/ipp\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);

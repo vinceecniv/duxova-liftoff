@@ -989,6 +989,24 @@
   "ko": "컴퓨터가 비밀번호를 물을 수 있습니다.",
   "zh": "电脑可能会要求输入密码。"
  },
+ "step_permission_windows": {
+  "en": "Windows asks if Liftoff may make changes. Choose Yes.",
+  "nl": "Windows vraagt of Liftoff wijzigingen mag aanbrengen. Kies Ja.",
+  "de": "Windows fragt, ob Liftoff Änderungen vornehmen darf. Wähle Ja.",
+  "fr": "Windows demande si Liftoff peut apporter des modifications. Choisissez Oui.",
+  "es": "Windows pregunta si Liftoff puede hacer cambios. Elige Sí.",
+  "it": "Windows chiede se Liftoff può apportare modifiche. Scegli Sì.",
+  "pt": "O Windows pergunta se o Liftoff pode fazer alterações. Escolha Sim.",
+  "pl": "Windows zapyta, czy Liftoff może wprowadzić zmiany. Wybierz Tak.",
+  "ru": "Windows спросит, можно ли Liftoff внести изменения. Выберите «Да».",
+  "uk": "Windows запитає, чи може Liftoff вносити зміни. Виберіть «Так».",
+  "sv": "Windows frågar om Liftoff får göra ändringar. Välj Ja.",
+  "hu": "A Windows megkérdezi, hogy a Liftoff végezhet-e módosításokat. Válaszd az Igen gombot.",
+  "vi": "Windows sẽ hỏi Liftoff có được phép thay đổi không. Hãy chọn Có.",
+  "ja": "Liftoff による変更を許可するか Windows が確認します。「はい」を選んでください。",
+  "ko": "Windows에서 Liftoff의 변경을 허용할지 묻습니다. ‘예’를 선택하세요.",
+  "zh": "Windows 会询问是否允许 Liftoff 进行更改。请选择“是”。"
+ },
  "step_keep": {
   "en": "Leave the drive in. You can keep using your computer.",
   "nl": "Laat de stick zitten. Je kunt gewoon doorwerken.",

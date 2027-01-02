@@ -132,6 +132,27 @@ private slots:
         QCOMPARE(s["serial"].toString(), "ABC123");
         QVERIFY(Computer::edid("x").isEmpty());
     }
+    void wifiOfWindows()
+    {
+        const auto profile = [](const char *ssid, const char *kind, const char *encryption, const char *key) {
+            return QByteArray("<?xml version=\"1.0\"?><WLANProfile xmlns=\"http://www.microsoft.com/networking/WLAN/profile/v1\"><name>Profile 2</name><SSIDConfig><SSID><hex>00</hex><name>") + ssid
+                + "</name></SSID><nonBroadcast>true</nonBroadcast></SSIDConfig><MSM><security><authEncryption><authentication>" + kind + "</authentication><encryption>" + encryption + "</encryption></authEncryption>" + key + "</security></MSM></WLANProfile>";
+        };
+        const auto key = [](const char *locked, const char *text) { return QByteArray("<sharedKey><keyType>passPhrase</keyType><protected>") + locked + "</protected><keyMaterial>" + text + "</keyMaterial></sharedKey>"; };
+        const QJsonObject home = Computer::network(profile("Caf\xc3\xa9 &amp; Thuis", "WPA2PSK", "AES", key("false", "a &lt;b&gt; c d")));
+        QCOMPARE(home["name"].toString(), QString::fromUtf8("Café & Thuis"));
+        QCOMPARE(home["password"].toString(), "a <b> c d");
+        QCOMPARE(home["security"].toString(), "wpa");
+        QVERIFY(home["hidden"].toBool() && !home["locked"].toBool());
+        const QJsonObject locked = Computer::network(profile("Thuis", "WPA3SAE", "AES", key("true", "01000000D08C9DDF")));
+        QCOMPARE(locked["security"].toString(), "wpa3");
+        QVERIFY(locked["locked"].toBool() && locked["password"].toString().isEmpty());  // never the unreadable one as a password
+        QCOMPARE(Computer::network(profile("Cafe", "open", "none", ""))["security"].toString(), "open");
+        for (const auto &[kind, encryption] : {std::pair{"WPA2", "AES"}, std::pair{"WPA3ENT192", "GCMP256"}, std::pair{"open", "WEP"}, std::pair{"shared", "WEP"}})
+            QVERIFY(Computer::network(profile("Work", kind, encryption, "")).isEmpty());
+        QVERIFY(Computer::network("<broken").isEmpty());
+        QVERIFY(Computer::network("").isEmpty());
+    }
     void bootKeys()
     {
         QCOMPARE(Computer::bootKey("LENOVO", "20XW"), "F12");
@@ -405,7 +426,9 @@ private slots:
         QTRY_COMPARE(l.property("state").toString(), "done");
         QCOMPARE(bytes(iso), before);
         QVERIFY(bytes(target).contains("DUXOVA-ANSWERS\n"));
+#ifndef Q_OS_WIN  // there the folder decides who may read it
         QVERIFY(!(QFile::permissions(target) & (QFile::ReadGroup | QFile::ReadOther)));
+#endif
         l.home();
         l.start(QUrl::fromLocalFile(iso));  // never over the ISO itself
         QTRY_COMPARE(l.property("problem").toString(), "same");

@@ -65,7 +65,7 @@ class Liftoff : public QObject
     Q_PROPERTY(QVariantMap update MEMBER m_update NOTIFY changed)     // of this app: version, state ("", busy, ready or failed) and part; empty without one
     Q_PROPERTY(bool canRestart MEMBER m_canRestart CONSTANT)
     Q_PROPERTY(QString version MEMBER m_version CONSTANT)             // of this app
-    Q_PROPERTY(bool tiling READ tiling CONSTANT)                      // the desktop puts windows side by side, with its own edge around them
+    Q_PROPERTY(bool tiling READ tiling CONSTANT)                      // the desktop draws an edge around windows itself
 
 public:
     explicit Liftoff(QObject *parent = nullptr);
@@ -87,6 +87,7 @@ public:
     Q_INVOKABLE void look();
     Q_INVOKABLE void take(const QString &key, bool on);
     Q_INVOKABLE void set(const QString &path, const QVariant &value);  // "user.name"; undefined removes it
+    Q_INVOKABLE QUrl address(const QString &file) const { return QUrl::fromLocalFile(file); }
     Q_INVOKABLE void setFile(const QString &key, const QUrl &file);
     Q_INVOKABLE void setNetwork(int index, const QString &key, const QVariant &value);
     Q_INVOKABLE void choose(const QString &drive);
@@ -140,6 +141,7 @@ private:
     void writeDrive(const QString &image);
     void writeImage(const QString &image);
     QString engine() const;
+    QStringList engineArguments(const QStringList &arguments, bool administrator) const;
     QString starter() const;
 
     bool m_searching = false, m_prepared = false;  // prepared: the drive is made as soon as the printers are known

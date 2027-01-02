@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make the engine from the source of Raspberry Pi Imager. Usage: patch.py <source of Imager>
+"""Make the engine from the source of Raspberry Pi Imager. Usage: patch.py <source of Imager> [windows]
 
 Each change looks for exact text, so a new version of Imager that moves something stops the build here.
 """
@@ -71,3 +71,19 @@ change("CMakeLists.txt", ('OUTPUT_NAME "rpi-imager-cli"', 'OUTPUT_NAME "liftoff-
 change("drivelist/drivelist_linux.cpp",
        ('    addIfNotEmpty(bdev["label"].toString());\n', ''),
        ('        descParts.append("(" + labels.join(", ") + ")");\n', '        device.mountpointLabels.clear();\n        for (const QString &label : labels)\n            device.mountpointLabels.push_back(label.toStdString());\n'))
+
+if sys.argv[2:] == ["windows"]:
+    # There it becomes a part of the app instead of a program: one file, and nothing to unpack. Without the program itself, its
+    # icon and version, its installer and the helper that it puts in the system.
+    change("CMakeLists.txt",
+           ("    add_executable(${PROJECT_NAME} WIN32 ${SOURCES} ${DEPENDENCIES})\n", "    add_library(${PROJECT_NAME} STATIC ${SOURCES})\n"),
+           ("    # Ensure the relay builds with the app\n    add_dependencies(${PROJECT_NAME} rpi-imager-callback-relay)\n", ""),
+           ("    include(windows/PlatformPackaging.cmake)\n", "    add_definitions(-DWINVER=0x0A00 -D_WIN32_WINNT=0x0A00)\n"),
+           ('set(SOURCES_BASE ${PLATFORM_SOURCES} "main.cpp"\n', "set(SOURCES_BASE ${PLATFORM_SOURCES}\n"),
+           ("    find_package(Qt6 6.9 COMPONENTS Core Network OPTIONAL_COMPONENTS LinguistTools)\n", "    find_package(Qt6 6.9 COMPONENTS Core Gui Network OPTIONAL_COMPONENTS LinguistTools)\n"),
+           ("PRIVATE ${QT}::Core ${QT}::Network ${CURL_LIBRARIES}", "PRIVATE ${QT}::Core ${QT}::Gui ${QT}::Network ${CURL_LIBRARIES}"))
+    # protoc runs here, not on Windows: engine/get.sh makes one from the same source.
+    change("privileged_io/CMakeLists.txt",
+           ("set(protobuf_BUILD_PROTOC_BINARIES ON ", "set(protobuf_BUILD_PROTOC_BINARIES OFF "), ("set(protobuf_BUILD_LIBPROTOC ON ", "set(protobuf_BUILD_LIBPROTOC OFF "),
+           ("if(NOT TARGET protobuf::protoc)\n    add_executable(protobuf::protoc ALIAS protoc)\nendif()\n", ""),
+           ("COMMAND $<TARGET_FILE:protoc>", "COMMAND ${LIFTOFF_PROTOC}"), ("DEPENDS protoc ${PROTO_FILES}", "DEPENDS ${PROTO_FILES}"))
