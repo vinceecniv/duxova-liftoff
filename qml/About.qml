@@ -81,7 +81,7 @@ C.Popup {
             }
             Item {
                 width: parent.width; height: close.height
-                Words { anchors { left: parent.left; right: close.left; rightMargin: 12; verticalCenter: parent.verticalCenter } text: "© 2026 vinceecniv"; color: Look.soft; font.pixelSize: 13 }
+                Words { anchors { left: parent.left; right: close.left; rightMargin: 12; verticalCenter: parent.verticalCenter } text: "© 2027 vinceecniv"; color: Look.soft; font.pixelSize: 13 }
                 Action { id: close; anchors.right: parent.right; text: T.t("close"); onClicked: root.close() }
             }
         }
