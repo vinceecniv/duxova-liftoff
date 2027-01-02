@@ -71,7 +71,8 @@ Rectangle {
                     text: Math.floor(root.part * 100); color: Look.heroInk; weight: 700; font.pixelSize: 76; font.letterSpacing: -2; font.features: ({ tnum: 1 })
                     Accessible.name: text + "%"
                 }
-                Words { anchors.baseline: number.baseline; text: "%"; color: Qt.alpha(Look.heroInk, 0.5); weight: 600; font.pixelSize: 40; Accessible.ignored: true }
+                // In the middle of the height of the digits.
+                Words { anchors { baseline: number.baseline; baselineOffset: -13 } text: "%"; color: Qt.alpha(Look.heroInk, 0.5); weight: 600; font.pixelSize: 40; Accessible.ignored: true }
             }
             Rocket { anchors.centerIn: parent; visible: !root.measured && !stage.flows; width: 130; body: Look.primary; window: Look.hero }
         }
