@@ -61,14 +61,17 @@ Rectangle {
             id: stage
             Ring { anchors.centerIn: parent; width: 260; opacity: stage.flows ? 0 : 1; visible: opacity > 0; part: root.measured ? root.part : -1; line: 14; rest: Qt.alpha(Look.primary, 0.25); Behavior on opacity { NumberAnimation { duration: Look.calm } } }
             Stream { y: 14; opacity: stage.flows ? 1 : 0; visible: opacity > 0; checking: root.now === "verifying"; file: L.drive === "image"; part: root.part; Behavior on opacity { NumberAnimation { duration: Look.calm } } }
-            // Only the number: the picture says that it is a part of the whole.
-            Words {
-                id: number
+            Row {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: stage.flows ? parent.height - height + 6 : (parent.height - height) / 2
                 visible: root.measured
-                text: Math.floor(root.part * 100); color: Look.heroInk; weight: 700; font.pixelSize: 76; font.letterSpacing: -2; font.features: ({ tnum: 1 })
-                Accessible.name: text + "%"
+                spacing: 5
+                Words {
+                    id: number
+                    text: Math.floor(root.part * 100); color: Look.heroInk; weight: 700; font.pixelSize: 76; font.letterSpacing: -2; font.features: ({ tnum: 1 })
+                    Accessible.name: text + "%"
+                }
+                Words { anchors.baseline: number.baseline; text: "%"; color: Qt.alpha(Look.heroInk, 0.5); weight: 600; font.pixelSize: 40; Accessible.ignored: true }
             }
             Rocket { anchors.centerIn: parent; visible: !root.measured && !stage.flows; width: 130; body: Look.primary; window: Look.hero }
         }
