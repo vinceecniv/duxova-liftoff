@@ -87,3 +87,18 @@ if sys.argv[2:] == ["windows"]:
            ("set(protobuf_BUILD_PROTOC_BINARIES ON ", "set(protobuf_BUILD_PROTOC_BINARIES OFF "), ("set(protobuf_BUILD_LIBPROTOC ON ", "set(protobuf_BUILD_LIBPROTOC OFF "),
            ("if(NOT TARGET protobuf::protoc)\n    add_executable(protobuf::protoc ALIAS protoc)\nendif()\n", ""),
            ("COMMAND $<TARGET_FILE:protoc>", "COMMAND ${LIFTOFF_PROTOC}"), ("DEPENDS protoc ${PROTO_FILES}", "DEPENDS ${PROTO_FILES}"))
+    # A Linux ISO is a partition table and a CD at once. Without the table Windows takes the whole drive for a CD, and refuses every
+    # write with "the device is not ready". So it gets an empty table, and the description of the CD goes.
+    change("windows/diskpart_util.cpp",
+           ("        qDebug() << \"Successfully deleted drive layout\";\n", '''        CREATE_DISK empty = {};
+        empty.PartitionStyle = PARTITION_STYLE_MBR;
+        empty.Mbr.Signature = GetTickCount() | 1;
+        const QByteArray zeros(1 << 20, 0);
+        DWORD written = 0;
+        const bool table = DeviceIoControl(hDisk, IOCTL_DISK_CREATE_DISK, &empty, sizeof empty, nullptr, 0, &bytesReturned, nullptr);
+        LARGE_INTEGER behind;
+        behind.QuadPart = 4096;  // the table itself stays until the writer has the drive
+        const bool cd = SetFilePointerEx(hDisk, behind, nullptr, FILE_BEGIN)
+            && WriteFile(hDisk, zeros.constData(), DWORD(zeros.size() - 4096), &written, nullptr);
+        qDebug() << "Deleted drive layout, empty table:" << table << "no CD:" << cd << GetLastError();
+'''))

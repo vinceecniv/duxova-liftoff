@@ -2,7 +2,7 @@
 """Drive the VM with Windows. Runs in a container with QEMU; tests/windows/vm.sh calls it.
 
 vm.py start [--cd F]... [--boot-stick] [--second] [--size 1920x1080] [--mem MB]
-vm.py shot FILE.png | key KEY... | type TEXT | click X Y | double X Y | move X Y | wheel X Y STEPS | plug FILE | unplug | wait | quit
+vm.py shot FILE.png | key KEY... | type TEXT | click X Y | double X Y | move X Y | wheel X Y STEPS | plug FILE | unplug | reset | quit
 X and Y are pixels of a screen of 1920x1080.
 """
 import argparse, json, os, shutil, socket, subprocess, sys, time
@@ -63,4 +63,5 @@ elif a.action == "double": move(*a.args); button("left"); button("left")
 elif a.action == "wheel":
     move(*a.args[:2])
     for _ in range(abs(int(a.args[2]))): button("wheel-down" if int(a.args[2]) > 0 else "wheel-up")
+elif a.action == "reset": qmp(("system_reset", {}))
 elif a.action == "quit": qmp(("quit", {}))

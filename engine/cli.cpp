@@ -22,6 +22,7 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <QTimer>
+#include <algorithm>
 #include <cstdio>
 #include <thread>
 
@@ -76,6 +77,7 @@ static int drives()
     return 0;
 }
 
+static QString target;  // the drive that is written
 static double speed = 0;  // bytes per second in this step, as the writer measures it, without the jumps
 
 int Cli::run()
@@ -139,6 +141,7 @@ int Cli::run()
     }
     _imageWriter->setSrc(url, url.isLocalFile() ? QFileInfo(source).size() : 0, 0, hash);
     _imageWriter->setDst(device);
+    target = device;
     _imageWriter->setVerifyEnabled(true);
 #ifdef Q_OS_WIN
     _imageWriter->setEjectEnabled(false);  // a drive that is ejected there is gone for the firmware too, until somebody pulls it out
@@ -169,7 +172,10 @@ void Cli::onError(QVariant message)
 {
     static const QRegularExpression tags("<[^>]*>");
     const QString text = message.toString().replace("<br>", "\n").remove(tags);
-    say({{"error", text}, {"code", text.contains("not given permission") ? "permission" : "write"}});
+    // Most often it cannot be written because somebody pulled it out.
+    const auto drives = Drivelist::ListStorageDevices();
+    const bool there = drives.empty() || std::any_of(drives.begin(), drives.end(), [](const auto &drive) { return drive.device == target.toStdString(); });
+    say({{"error", text}, {"code", !there ? "removed" : text.contains("not given permission") ? "permission" : "write"}});
     _app->exit(1);
 }
 

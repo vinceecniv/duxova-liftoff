@@ -6,7 +6,7 @@
 #                            run COMMAND...    in PowerShell, as administrator and without a desktop
 #                            open COMMAND...   on the desktop of the user, as if somebody started it
 #                            put FILE... | get FILE    to and from C:\test
-#                            shot NAME | key ... | type ... | click X Y | plug FILE | unplug
+#                            shot NAME | key ... | type ... | click X Y | plug FILE | unplug | reset
 set -euo pipefail
 cd "$(dirname "$0")/../.."; here=$PWD/out/windows; mkdir -p "$here/shots"; box=liftoff-windows-vm
 vm() { podman exec "$box" python3 /tests/windows/vm.py "$@"; }
@@ -35,7 +35,7 @@ case $action in
   put) for file in "$@"; do tar -C "$(dirname "$file")" -cf - "$(basename "$file")" | ssh "${ssh_[@]}" jane@127.0.0.1 'tar -xf - -C C:/test'; done ;;
   get) ssh "${ssh_[@]}" jane@127.0.0.1 "tar -cf - -C C:/test $1" | tar -xf - -C "${2:-$here}" ;;
   shot) vm shot "/vm/shots/$1.png" ;;
-  key|type|click|double|move|wheel|plug|unplug|quit) vm "$action" "$@" ;;
+  key|type|click|double|move|wheel|plug|unplug|reset|quit) vm "$action" "$@" ;;
   down) vm quit 2> /dev/null || :; podman rm -f -t 1 $box > /dev/null ;;
   *) sed -n 2,10p "$0"; exit 1 ;;
 esac
