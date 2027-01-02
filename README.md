@@ -4,7 +4,7 @@
 <h1 align="center">Duxova Liftoff</h1>
 <p align="center">A smooth liftoff to <a href="https://github.com/duxova/duxova">Duxova</a>: a USB drive that already knows you.</p>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/choose-dark.webp"><img alt="Duxova Liftoff shows what comes along: language, keyboard, account, Wi-Fi, wallpaper, screens, printers and more, with one button to make the drive" src="docs/choose-light.webp"></picture>
+<a href="docs/choose-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/choose-dark.webp"><img alt="Duxova Liftoff shows what comes along: language, keyboard, account, Wi-Fi, wallpaper, screens, printers and more, with one button to make the drive" src="docs/choose-light.webp"></picture></a>
 
 [Duxova](https://github.com/duxova/duxova) is a complete operating system, in the place of Windows or another Linux. Liftoff runs on the
 computer you have now. It looks at how that is set up and makes a USB drive with Duxova that brings it along, so the new system
@@ -26,10 +26,10 @@ You choose what stays behind. **Your own files and apps do not come along**, and
 
 | | |
 |:-:|:-:|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/advanced-dark.webp"><img alt="The advanced mode, with the arrangement and scale of two screens" src="docs/advanced-light.webp"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/writing-dark.webp"><img alt="Writing the drive, at 42 percent" src="docs/writing-light.webp"></picture> |
+| <a href="docs/advanced-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/advanced-dark.webp"><img alt="The advanced mode, with the arrangement and scale of two screens" src="docs/advanced-light.webp"></picture></a> | <a href="docs/writing-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/writing-dark.webp"><img alt="Writing the drive, at 42 percent" src="docs/writing-light.webp"></picture></a> |
 | **Choose.** Everything is fine as it is. The advanced mode shows every detail | **Make the drive.** Liftoff downloads Duxova, writes it and checks it |
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/done-dark.webp"><img alt="Ready for liftoff: restart, press F12, choose the drive, and a code to write down" src="docs/done-light.webp"></picture>
+<a href="docs/done-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/done-dark.webp"><img alt="Ready for liftoff: restart, press F12, choose the drive, and a code to write down" src="docs/done-light.webp"></picture></a>
 
 **Lift off.** Liftoff tells which key starts your computer from the drive. Duxova runs from the drive first, so you can look around; nothing on the computer changes until you choose to install.
 
