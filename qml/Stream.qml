@@ -10,12 +10,14 @@ Item {
     property real written: checking ? 1 : Math.max(0, Math.min(1, part))
     property real checked: checking ? Math.max(0, Math.min(1, part)) : 0
     property real time: 0  // from 0 to 1, over and over
+    property real tide: 0  // the same, slower: for the waves
     readonly property bool over: checking && checked > 0.995
     readonly property color pink: Look.dark ? "#ffb1c8" : "#e57f9f"
     width: 400; height: 136
     Behavior on written { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
     Behavior on checked { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
     NumberAnimation on time { from: 0; to: 1; duration: 2600; loops: Animation.Infinite; running: root.visible }
+    NumberAnimation on tide { from: 0; to: 1; duration: 13000; loops: Animation.Infinite; running: root.visible }
 
     Shape {
         x: -80; y: root.height / 2 - 128; width: 256; height: 256; scale: 0.48
@@ -55,24 +57,38 @@ Item {
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
         width: root.file ? 128 : 164; height: root.file ? 136 : 96; radius: 26
         color: Look.dark ? "#6a53a6" : "#cdbcec"
+        // Three waves through each other, each with its own length, speed and direction. All come around with the tide.
+        function wave(y: real): real {
+            const t = root.tide * 2 * Math.PI
+            return (0.5 * Math.sin(y / 10 + 9 * t) + 0.3 * Math.sin(y / 5.5 - 7 * t + 1) + 0.4 * Math.sin(y / 21 + 4 * t + 2)) * (0.8 + 0.3 * Math.sin(3 * t))
+        }
         // From the left to a waving edge, inside the round corners: row by row, because there are no masks.
         function fill(part: real, swing: real): string {
             const w = width - 12, h = height - 12, r = radius - 6, left = [], right = []
-            if (part <= 0.002) return "M0 0"
-            const edge = part * (w + 2 * swing) - swing
-            for (let y = 0; ; y = Math.min(h, y + 2)) {
+            if (part <= 0) return "M0 0"
+            const edge = part > 0.995 ? w : 8 + part * (w - 8)
+            // Calm at both ends, so there is always something between the side and the edge.
+            const high = swing * Math.min(1, edge / 32, (w - edge) / 24)
+            const row = y => {
                 const d = Math.max(r - y, y - (h - r), 0), cut = r - Math.sqrt(Math.max(0, r * r - d * d))
-                const x = Math.max(cut, Math.min(w - cut, edge + swing * Math.sin(y / 9 + root.time * 4 * Math.PI)))
-                left.push((cut + 6).toFixed(1) + " " + (y + 6)); right.push((x + 6).toFixed(1) + " " + (y + 6))
-                if (y >= h) break
+                return [cut, Math.min(w - cut, edge + high * wave(y))]
+            }
+            // One piece, as far from the middle as it has a width. A shape without one is drawn as a loose line.
+            let top = h / 2, bottom = h / 2
+            while (top > 0) { const [from, to] = row(top - 1); if (to - from < 0.7) break; top-- }
+            while (bottom < h) { const [from, to] = row(bottom + 1); if (to - from < 0.7) break; bottom++ }
+            for (let y = top; ; y = Math.min(bottom, y + 2)) {
+                const [from, to] = row(y)
+                left.push((from + 6).toFixed(1) + " " + (y + 6)); right.push((to + 6).toFixed(1) + " " + (y + 6))
+                if (y >= bottom) break
             }
             return "M" + left.join("L") + "L" + right.reverse().join("L") + "Z"
         }
         Shape {
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
-            ShapePath { strokeWidth: -1; fillColor: Look.primary; PathSvg { path: body.fill(root.written, root.written > 0.995 ? 0 : 4) } }
-            ShapePath { strokeWidth: -1; fillColor: Look.dark ? "#f6edff" : "#3b2376"; PathSvg { path: body.fill(root.checked, root.checked > 0.995 ? 0 : 3) } }
+            ShapePath { strokeWidth: -1; fillColor: Look.primary; PathSvg { path: body.fill(root.written, 7) } }
+            ShapePath { strokeWidth: -1; fillColor: Look.dark ? "#f6edff" : "#3b2376"; PathSvg { path: body.fill(root.checked, 5) } }
         }
         // What is on it, twice: in the ink for the empty part, and in that for the full part as far as it is filled.
         component Mark: Item {
@@ -82,7 +98,7 @@ Item {
             Words { visible: root.file; anchors.centerIn: parent; text: "ISO"; weight: 750; font.pixelSize: 32; color: parent.ink }
         }
         Mark { ink: Look.primary; visible: !root.over }
-        Item { clip: true; visible: !root.over; width: 6 + (body.width - 12) * root.written; height: parent.height; Mark { ink: Look.primaryInk } }
+        Item { clip: true; visible: !root.over; width: 14 + (body.width - 20) * root.written; height: parent.height; Mark { ink: Look.primaryInk } }
         Symbol {
             anchors.centerIn: parent
             icon: "check"; font.pixelSize: 64; font.weight: 700
