@@ -137,7 +137,7 @@ Rectangle {
                 width: parent.width; spacing: 11 + 11 * box.air
                 visible: root.done && !L.result
                 Repeater {
-                    model: [T.t("next_1"), root.key ? T.t("next_2", root.key) : T.t("next_2_other"), T.t("next_3")]
+                    model: [T.t("next_1"), root.key ? T.t("next_2", "<b>" + root.key + "</b>") : T.t("next_2_other"), T.t("next_3")]
                     Row {
                         id: step
                         required property var modelData
@@ -146,20 +146,28 @@ Rectangle {
                         Rectangle { width: 32; height: 32; radius: 16; color: Look.tint; Words { anchors.centerIn: parent; text: step.index + 1; weight: 700; color: Look.tintInk } }
                         Column {
                             width: parent.width - 46; spacing: 10 + 4 * box.air; topPadding: 5
-                            Words { width: parent.width; text: step.modelData; font.pixelSize: 16 }
-                            // What to look for in the boot menu: it shows the name that the drive gives itself.
+                            Words { width: parent.width; text: step.modelData; textFormat: Text.StyledText; font.pixelSize: 16 }
+                            // The key to press, and what to look for in the menu that it opens: the name that the drive gives itself.
                             Rectangle {
-                                width: parent.width; height: menu.height + 24 + 12 * box.air; radius: 18; color: Look.card
-                                visible: step.index === 1 && L.driveName
-                                Action { anchors { right: parent.right; rightMargin: 8; bottom: parent.bottom; bottomMargin: 9 + 6 * box.air } kind: "plain"; icon: "keyboard"; text: T.t("keys_other"); onClicked: keys.open() }
+                                width: parent.width; height: Math.max(press.height, menu.height) + 24 + 12 * box.air; radius: 18; color: Look.card
+                                visible: step.index === 1
+                                KeyPress { id: press; x: 16; anchors.verticalCenter: parent.verticalCenter; running: root.done && root.Window.active; keys: root.key ? [root.key] : ["F12", "F11", "F9", "Esc"] }
                                 Column {
                                     id: menu
-                                    x: 16; y: 12 + 6 * box.air; width: parent.width - 32; spacing: 8 + 4 * box.air
-                                    Words { width: parent.width; text: T.t("menu_name"); font.pixelSize: 13; color: Look.soft }
+                                    anchors { left: press.right; leftMargin: 14; right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                                    spacing: 6 + 3 * box.air
+                                    Words { visible: L.driveName; width: parent.width; text: T.t("menu_name"); font.pixelSize: 13; color: Look.soft }
                                     Rectangle {
-                                        width: Math.min(parent.width - 190, line.implicitWidth + 62); height: 38; radius: 12; color: Look.primary
+                                        visible: L.driveName
+                                        width: Math.min(parent.width, line.implicitWidth + 62); height: 38; radius: 12; color: Look.primary
                                         Symbol { id: plug; x: 12; anchors.verticalCenter: parent.verticalCenter; icon: "usb"; font.pixelSize: 20; color: Look.primaryInk }
                                         Words { id: line; x: 40; width: parent.width - 54; anchors.verticalCenter: parent.verticalCenter; text: "UEFI: " + L.driveName; weight: 600; wrapMode: Text.NoWrap; elide: Text.ElideRight; color: Look.primaryInk }
+                                    }
+                                    // For who takes the drive to another computer.
+                                    Item {
+                                        width: other.implicitWidth; height: 26
+                                        Words { id: other; anchors.verticalCenter: parent.verticalCenter; text: T.t("keys_other"); weight: 600; font.pixelSize: 14; font.underline: true; color: Look.primary; wrapMode: Text.NoWrap }
+                                        Tap { radius: 8; label: other.text; onPressedOn: keys.open() }
                                     }
                                 }
                             }
