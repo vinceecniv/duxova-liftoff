@@ -218,7 +218,7 @@ Rectangle {
                 anchors.right: parent.right; spacing: 8; topPadding: 6
                 readonly property bool start: root.done && !L.result && L.canStart
                 Action { visible: root.done && !L.result && L.canRestart && !L.canStart; kind: "plain"; text: T.t("restart"); onClicked: L.restart() }
-                Action { kind: parent.start ? "plain" : "main"; text: T.t(root.failed ? "back" : "ready"); onClicked: L.home() }
+                Action { kind: parent.start ? "plain" : "main"; text: T.t(root.failed ? "back" : "ready"); onClicked: root.failed ? L.home() : L.finish() }
                 Action { visible: parent.start; icon: "liftoff"; text: T.t("start_now"); onClicked: { L.starting = ""; restart.open() } }
             }
         }

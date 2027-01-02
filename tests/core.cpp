@@ -511,6 +511,22 @@ private slots:
         l.startFromDrive();
         QTRY_COMPARE(bytes(restarted), QByteArray("reboot\n"));
         QCOMPARE(bytes(dir.filePath("code")).trimmed(), code.toLatin1());
+        // Done: the drive can be taken out, after its parts are free.
+        const QString asked = dir.filePath("asked");
+        for (const bool can : {false, true}) {
+            program("udisksctl", "echo \"$@\" >> " + asked.toUtf8() + (can ? "" : "; exit 1"));
+            QFile::remove(asked);
+            l.setProperty("state", "done");
+            l.finish();
+            QCOMPARE(l.property("state").toString(), "home");
+            QTRY_COMPARE(bytes(asked), QByteArray("power-off --no-user-interaction -b /dev/sdz\n"));
+            QTRY_COMPARE(l.property("released").toBool(), can);
+        }
+        QFile::remove(asked);
+        l.setProperty("state", "failed");
+        l.finish();
+        QTest::qWait(100);
+        QVERIFY(!QFile::exists(asked));
         qputenv("PATH", path);
         l.setProperty("plain", true);
         l.start();

@@ -22,6 +22,9 @@
 #include <shellapi.h>
 #include <winioctl.h>
 #include <winnetwk.h>
+#include <initguid.h>
+#include <setupapi.h>
+#include <cfgmgr32.h>
 
 static constexpr QSize smallest(940, 660);  // as in Main.qml
 
@@ -396,4 +399,55 @@ void Windows::frame(QWindow *window)
     const int round = 2;  // DWMWCP_ROUND
     DwmSetWindowAttribute(filter.window, 33, &round, sizeof round);  // DWMWA_WINDOW_CORNER_PREFERENCE; Windows 10 does not know it
     SetWindowPos(filter.window, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+static std::optional<DWORD> diskNumber(const wchar_t *path)
+{
+    const HANDLE disk = CreateFileW(path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (disk == INVALID_HANDLE_VALUE)
+        return {};
+    STORAGE_DEVICE_NUMBER number;
+    DWORD size;
+    const bool there = DeviceIoControl(disk, IOCTL_STORAGE_GET_DEVICE_NUMBER, nullptr, 0, &number, sizeof number, &size, nullptr);
+    CloseHandle(disk);
+    return there ? std::optional(number.DeviceNumber) : std::nullopt;
+}
+
+bool Windows::release(const QString &device)
+{
+    const auto wanted = diskNumber(reinterpret_cast<const wchar_t *>(device.utf16()));
+    const HDEVINFO disks = SetupDiGetClassDevsW(&GUID_DEVINTERFACE_DISK, nullptr, nullptr, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
+    if (!wanted || disks == INVALID_HANDLE_VALUE)
+        return false;
+    DEVINST found = 0;
+    SP_DEVICE_INTERFACE_DATA one = {.cbSize = sizeof one};
+    for (DWORD i = 0; !found && SetupDiEnumDeviceInterfaces(disks, nullptr, &GUID_DEVINTERFACE_DISK, i, &one); i++) {
+        alignas(SP_DEVICE_INTERFACE_DETAIL_DATA_W) char room[2048];
+        auto *detail = reinterpret_cast<SP_DEVICE_INTERFACE_DETAIL_DATA_W *>(room);
+        detail->cbSize = sizeof *detail;
+        SP_DEVINFO_DATA info = {.cbSize = sizeof info};
+        if (SetupDiGetDeviceInterfaceDetailW(disks, &one, detail, sizeof room, nullptr, &info) && diskNumber(detail->DevicePath) == wanted)
+            found = info.DevInst;
+    }
+    SetupDiDestroyDeviceInfoList(disks);
+    // The disk itself is not what goes, but the first above it that can: the USB drive. Never anything else than that.
+    for (ULONG status, problem; found; ) {
+        DEVINST above;
+        if (CM_Get_Parent(&above, found, 0) != CR_SUCCESS)
+            return false;
+        found = above;
+        wchar_t id[MAX_DEVICE_ID_LEN];
+        if (CM_Get_Device_IDW(found, id, MAX_DEVICE_ID_LEN, 0) != CR_SUCCESS || wcsncmp(id, L"USB\\", 4) != 0)
+            return false;
+        if (CM_Get_DevNode_Status(&status, &problem, found, 0) == CR_SUCCESS && (status & DN_REMOVABLE))
+            break;
+    }
+    for (int i = 0; found && i < 6; i++) {  // a virus scanner or the Explorer may still look at it
+        PNP_VETO_TYPE veto = PNP_VetoTypeUnknown;
+        wchar_t who[MAX_PATH] = {};
+        if (CM_Request_Device_EjectW(found, &veto, who, MAX_PATH, 0) == CR_SUCCESS && veto == PNP_VetoTypeUnknown)
+            return true;
+        Sleep(500);
+    }
+    return false;
 }

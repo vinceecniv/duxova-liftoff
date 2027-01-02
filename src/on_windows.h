@@ -16,4 +16,5 @@ void fit();  // before the application: makes everything smaller when the screen
 void frame(QWindow *window);
 bool roundCorners();  // Windows 11, which draws an edge itself
 bool uefi();
+bool release(const QString &device);  // \\\\.\\PhysicalDrive1: as "Safely Remove Hardware"
 }

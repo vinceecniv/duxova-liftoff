@@ -648,6 +648,34 @@ void Liftoff::home()
     findDrives();
 }
 
+// As "safely remove" of the desktop: the USB device goes, and not only its medium. Without its medium a drive that stays in is
+// not there for the firmware either, and this one may still have to start the computer.
+static bool release(const QString &device)
+{
+#ifdef Q_OS_WIN
+    return Windows::release(device);
+#else
+    return QProcess::execute("sh", {"-c", "for part in \"$1\" \"$1\"[0-9]* \"$1\"p[0-9]*; do [ -e \"$part\" ] && udisksctl unmount --no-user-interaction -b \"$part\"; done > /dev/null 2>&1\n"
+                                          "exec udisksctl power-off --no-user-interaction -b \"$1\" > /dev/null 2>&1", "sh", device}) == 0;
+#endif
+}
+
+void Liftoff::finish()
+{
+    const bool stick = m_state == "done" && m_result.isEmpty() && !m_made.isEmpty() && m_made != "image";
+    home();
+    if (!stick)
+        return;
+    QThreadPool::globalInstance()->start([this, device = m_made] {
+        const bool gone = release(device);
+        QMetaObject::invokeMethod(this, [this, gone] {
+            m_released = gone;
+            emit stateChanged();
+            findDrives();
+        });
+    });
+}
+
 void Liftoff::start(const QUrl &target)
 {
     if ((m_state != "home" && m_state != "failed") || m_drive.isEmpty() || m_image.isEmpty())
@@ -800,6 +828,7 @@ void Liftoff::writeDrive(const QString &image)
         return fail("save");
     m_driveName.clear();
     m_made = m_drive;
+    m_released = false;
     m_starting.clear();
     for (const QVariant &d : std::as_const(m_drives))
         if (d.toMap()["device"] == m_drive)

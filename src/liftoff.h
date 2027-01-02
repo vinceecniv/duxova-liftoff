@@ -63,6 +63,7 @@ class Liftoff : public QObject
     Q_PROPERTY(QString problem MEMBER m_problem NOTIFY stateChanged)
     Q_PROPERTY(QString result MEMBER m_result NOTIFY stateChanged)
     Q_PROPERTY(QVariantMap update MEMBER m_update NOTIFY changed)     // of this app: version, state ("", busy, ready or failed) and part; empty without one
+    Q_PROPERTY(bool released MEMBER m_released NOTIFY stateChanged)    // the drive that was made can be taken out
     Q_PROPERTY(bool canRestart MEMBER m_canRestart CONSTANT)
     Q_PROPERTY(QString version MEMBER m_version CONSTANT)             // of this app
     Q_PROPERTY(bool tiling READ tiling CONSTANT)                      // the desktop draws an edge around windows itself
@@ -99,6 +100,7 @@ public:
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void skipCheck();                      // what was written is not read back; the answers always are
     Q_INVOKABLE void home();
+    Q_INVOKABLE void finish();  // home, and the drive can be taken out
     Q_INVOKABLE void fetchUpdate();
     Q_INVOKABLE void reopen();   // as the new version
     Q_INVOKABLE void startFromDrive();
@@ -156,6 +158,7 @@ private:
     QVariantList m_drives, m_images;
     QString m_drive, m_image, m_state = "home", m_problem, m_result, m_password, m_passphrase, m_target;
     QVariantMap m_releases, m_update, m_updateFile;
+    bool m_released = false;
     QString m_driveName, m_made, m_starting, m_code;
     double m_part = -1, m_fetched = -1, m_speed = 0, m_fetchSpeed = 0, m_fetchBefore = 0;
     int m_minutes = -1, m_fetchMinutes = -1;

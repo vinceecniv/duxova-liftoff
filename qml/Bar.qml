@@ -25,8 +25,8 @@ Rectangle {
         color: Look.raised
         Column {
             anchors { left: kind.right; leftMargin: 14; right: parent.right; rightMargin: where.more ? 42 : 12; verticalCenter: parent.verticalCenter }
-            Words { width: parent.width; weight: 600; elide: Text.ElideRight; wrapMode: Text.NoWrap; text: L.drive === "image" ? T.t("virtual") : root.chosen ? root.chosen.name : L.drives.length ? T.t("choose_stick") : T.t("insert_stick") }
-            Words { width: parent.width; font.pixelSize: 13; color: Look.soft; elide: Text.ElideRight; wrapMode: Text.NoWrap; text: L.drive === "image" ? T.t(L.plain ? "virtual_plain" : "virtual_more") : root.chosen ? [L.sizeText(root.chosen.size), ...root.chosen.labels].join(" · ") : L.drives.length ? "" : T.t("insert_more"); visible: text }
+            Words { width: parent.width; weight: 600; elide: Text.ElideRight; wrapMode: Text.NoWrap; text: L.drive === "image" ? T.t("virtual") : root.chosen ? root.chosen.name : L.drives.length ? T.t("choose_stick") : T.t(L.released ? "released" : "insert_stick") }
+            Words { width: parent.width; font.pixelSize: 13; color: Look.soft; elide: Text.ElideRight; wrapMode: Text.NoWrap; text: L.drive === "image" ? T.t(L.plain ? "virtual_plain" : "virtual_more") : root.chosen ? [L.sizeText(root.chosen.size), ...root.chosen.labels].join(" · ") : L.drives.length ? "" : T.t(L.released ? "released_more" : "insert_more"); visible: text }
         }
         Symbol { id: arrow; anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } visible: where.more; icon: "expand_less" }
         Tap { enabled: where.more; label: T.t("choose_stick"); onPressedOn: menu.open() }
