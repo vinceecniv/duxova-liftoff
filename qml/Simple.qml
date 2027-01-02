@@ -42,8 +42,9 @@ Item {
 
     // The cards come in one after the other, once. Not when they are made: they also change while somebody looks.
     property real arrival: 0
+    readonly property bool ready: !L.looking  // in between, or every change in L starts the animation again
     readonly property var nothing: ({ key: "", icon: "", text: "", value: "" })
-    NumberAnimation on arrival { from: 0; to: 24; duration: 24 * 55; running: !L.looking }
+    NumberAnimation on arrival { from: 0; to: 24; duration: 24 * 55; running: root.ready }
     function arrived(index) { const t = Math.max(0, Math.min(1, (arrival - index) / 6)); return 1 - Math.pow(1 - t, 3) }
 
     property alias how: how
