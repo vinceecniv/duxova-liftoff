@@ -15,7 +15,7 @@ C.ApplicationWindow {
     onModeChanged: L.plain = mode === "plain"
     // For the pictures and the tests.
     property string show: ""
-    onShowChanged: { if (show === "plain") mode = show; if (show.startsWith("fine-")) { mode = "fine"; fineView.section = show.slice(5) } if (show.startsWith("confirm")) confirm.open(); if (show === "confirm-passwords" || show === "confirm-two") confirm.passwords = true; if (show === "confirm-two") confirm.same = false; if (show === "confirm-weak") { confirm.passwords = true; L.password = L.passphrase = "kat" } if (show.startsWith("ahead-")) work.ahead.at = Number(show.slice(6)); if (show === "off") for (const key of ["language", "wifi", "screens", "theme"]) L.take(key, false); if (show === "how") simpleView.how.open(); if (show === "keys") work.keys.open(); if (show === "restart") work.restart.open() }
+    onShowChanged: { if (show === "plain") mode = show; if (show.startsWith("fine-")) { mode = "fine"; fineView.section = show.slice(5) } if (show.startsWith("confirm")) confirm.open(); if (show === "confirm-passwords" || show === "confirm-two") confirm.passwords = true; if (show === "confirm-two") confirm.same = false; if (show === "confirm-weak") { confirm.passwords = true; L.password = L.passphrase = "kat" } if (show.startsWith("ahead-")) work.ahead.at = Number(show.slice(6)); if (show === "off") for (const key of ["language", "wifi", "screens", "theme"]) L.take(key, false); if (show.startsWith("about")) about.open(); if (show === "about-text") about.read(about.parts[1]); if (show === "how") simpleView.how.open(); if (show === "keys") work.keys.open(); if (show === "restart") work.restart.open() }
 
     function begin() {
         if (L.drive === "image") saveAs.open(); else confirm.open()
@@ -42,9 +42,15 @@ C.ApplicationWindow {
         Item {
             id: top
             x: 24; width: parent.width - 48; height: 76
-            Image { id: logo; anchors.verticalCenter: parent.verticalCenter; source: Look.dark ? "qrc:/assets/logo-dark.svg" : "qrc:/assets/logo-light.svg"; sourceSize: Qt.size(36, 36) }
-            Words { id: name; anchors { left: logo.right; leftMargin: 12; verticalCenter: parent.verticalCenter } text: L.name; weight: 650; font.pixelSize: 20; visible: x + implicitWidth + 16 < (update.visible ? update.x : modes.x) }
-            Words { anchors { left: name.right; leftMargin: 8; baseline: name.baseline } text: L.version; color: Look.soft; font.pixelSize: 13; visible: name.visible && x + implicitWidth + 16 < (update.visible ? update.x : modes.x) }
+            // Opens what this app is: its version, its website and its licences.
+            Item {
+                id: brand
+                x: -8; anchors.verticalCenter: parent.verticalCenter
+                width: name.visible ? name.x + name.implicitWidth + 14 : 52; height: 52
+                Image { id: logo; x: 8; anchors.verticalCenter: parent.verticalCenter; source: Look.dark ? "qrc:/assets/logo-dark.svg" : "qrc:/assets/logo-light.svg"; sourceSize: Qt.size(36, 36) }
+                Words { id: name; anchors { left: logo.right; leftMargin: 12; verticalCenter: parent.verticalCenter } text: L.name; weight: 650; font.pixelSize: 20; wrapMode: Text.NoWrap; visible: brand.x + x + implicitWidth + 16 < (update.visible ? update.x : modes.x) }
+                Tap { radius: 18; label: T.t("about"); onPressedOn: about.open() }
+            }
             Update { id: update; anchors { right: modes.left; rightMargin: 12; verticalCenter: parent.verticalCenter } }
             Segments {
                 id: modes
@@ -82,6 +88,7 @@ C.ApplicationWindow {
     }
     Frame { id: frame; anchors.fill: parent; window: window; ink: L.state === "home" ? Look.soft : Look.heroInk }
     Confirm { id: confirm }
+    About { id: about }
 
     onClosing: close => { if (["writing", "verifying", "downloading", "preparing"].includes(L.state)) { close.accepted = false; L.cancel() } }
 }

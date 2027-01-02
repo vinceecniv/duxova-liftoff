@@ -169,6 +169,15 @@ void Liftoff::setNetwork(int index, const QString &key, const QVariant &value)
     emit changed();
 }
 
+QString Liftoff::license(const QStringList &files) const
+{
+    QStringList texts;
+    for (const QString &name : files)
+        if (QFile file(":/" + name); file.open(QIODevice::ReadOnly))
+            texts.append(QString::fromUtf8(file.readAll()).trimmed());
+    return texts.join("\n\n\n");
+}
+
 QString Liftoff::localeName(const QString &code) const
 {
     const QLocale locale(code);

@@ -14,13 +14,13 @@ Duxova Liftoff looks at this computer, downloads Duxova and makes a USB drive th
 
 %prep
 %setup -cT
-cp /src/LICENSE .
+cp /src/LICENSE /src/LICENSES/*.txt .
 
 %install
 cp -a /src/out/root/. %{buildroot}/
 
 %files
-%license LICENSE
+%license LICENSE *.txt
 %{_bindir}/duxova-liftoff
 %{_libexecdir}/duxova-liftoff/
 %{_datadir}/applications/*.desktop

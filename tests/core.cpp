@@ -4,6 +4,7 @@
 #include "texts.h"
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QCryptographicHash>
 #include <QTemporaryDir>
@@ -510,6 +511,20 @@ private slots:
         }
         QCOMPARE(bytes(app), bytes(fresh));  // also without opening it again
         qunsetenv("APPIMAGE");
+    }
+    void licenses()
+    {
+        // Every text that the About window names is in the app.
+        QFile screen(QFINDTESTDATA("../qml/About.qml"));
+        QVERIFY(screen.open(QIODevice::ReadOnly));
+        Liftoff l;
+        int found = 0;
+        static const QRegularExpression name("\"(LICENSE(?:S/[^\"]+)?)\"");
+        for (auto all = name.globalMatch(QString::fromUtf8(screen.readAll())); all.hasNext(); ++found) {
+            const QString file = all.next().captured(1);
+            QVERIFY2(l.license({file}).size() > 1000, qPrintable(file));
+        }
+        QCOMPARE(found, 7);
     }
     void texts()
     {

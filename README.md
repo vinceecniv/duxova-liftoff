@@ -38,4 +38,5 @@ a newer one, downloads it next to itself, checks the SHA-256 and takes its own p
 ## Licences
 
 The app is MIT. The engine is Raspberry Pi Imager, © Raspberry Pi Ltd, Apache-2.0, with our changes in `engine/`. This
-project is not connected to Raspberry Pi Ltd. Google Sans Flex and Fira Code are OFL 1.1, Material Symbols Apache-2.0. See `LICENSES/`.
+project is not connected to Raspberry Pi Ltd. Google Sans Flex and Fira Code are OFL 1.1, Material Symbols Apache-2.0. The AppImage
+brings Qt along, LGPL-3.0. See `LICENSES/`; the app shows them behind its logo.

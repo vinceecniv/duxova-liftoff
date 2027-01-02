@@ -4,7 +4,8 @@ import QtQuick.Controls.Basic as C
 // What this is, for who never installed a system.
 C.Popup {
     id: root
-    anchors.centerIn: C.Overlay.overlay
+    parent: C.Overlay.overlay
+    x: parent ? Math.round((parent.width - width) / 2) : 0; y: parent ? Math.round((parent.height - height) / 2) : 0  // centerIn keeps a high one at the top
     width: 620
     scale: parent ? Math.min(1, (parent.height - 24) / height) : 1  // long languages in a low window
     padding: 32

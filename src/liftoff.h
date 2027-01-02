@@ -86,6 +86,7 @@ public:
     Q_INVOKABLE void reopen();   // as the new version
     Q_INVOKABLE void startFromDrive();
     Q_INVOKABLE void restart();
+    Q_INVOKABLE QString license(const QStringList &files) const;  // the text, out of the app itself
     Q_INVOKABLE QString localeName(const QString &code) const;
     QVariantList bootKeys() const;
     bool tiling() const;
