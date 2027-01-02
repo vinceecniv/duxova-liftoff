@@ -10,6 +10,7 @@
 #include <QStringList>
 #include <QTemporaryFile>
 #include <QTimer>
+#include <QUrl>
 #include <QVariantMap>
 #include <atomic>
 #include <memory>
@@ -18,6 +19,9 @@
 inline constexpr auto appName = "Duxova Liftoff";
 // The list with the newest versions, of Duxova and of this app; empty until the first public ISO.
 inline constexpr auto releasesUrl = "";
+// Where is counted how often this app is used (functions/api/count.js of duxova-website). Empty until that is online: then
+// nothing is sent, and the interface does not speak of it.
+inline constexpr auto countUrl = "";
 
 class Download;
 
@@ -34,6 +38,9 @@ class Liftoff : public QObject
     Q_PROPERTY(QString passphrase MEMBER m_passphrase NOTIFY changed)  // of the disk
     Q_PROPERTY(QStringList off MEMBER m_off NOTIFY changed)           // what stays behind
     Q_PROPERTY(bool plain MEMBER m_plain NOTIFY changed)              // a drive without any answers
+    Q_PROPERTY(QString mode MEMBER m_mode NOTIFY changed)             // plain, simple or fine
+    Q_PROPERTY(bool counts READ counts CONSTANT)                      // there is something that counts
+    Q_PROPERTY(bool counting READ counting WRITE setCounting NOTIFY changed)  // and it may count this computer
     Q_PROPERTY(QVariantList drives MEMBER m_drives NOTIFY drivesChanged)
     Q_PROPERTY(QString drive MEMBER m_drive NOTIFY drivesChanged)     // a device, "image" for a virtual machine, or nothing
     Q_PROPERTY(QVariantList images MEMBER m_images NOTIFY changed)    // ISOs of Duxova on this computer, newest first
@@ -68,6 +75,13 @@ public:
     QVariantMap facts() const { return m_facts.toVariantMap(); }
     QVariantMap answers() const { return m_answers.toVariantMap(); }
     QVariantMap files() const { return m_files.toVariantMap(); }
+
+    bool counts() const { return !countAddress().isEmpty(); }
+    bool counting() const { return m_counting; }
+    void setCounting(bool on);
+    // Everything that is ever sent. "opened", "made" or "failed".
+    Q_INVOKABLE QVariantMap message(const QString &what) const;
+    Q_INVOKABLE void opened();  // once a day, and only after somebody could see that it counts
 
     Q_INVOKABLE void look();
     Q_INVOKABLE void take(const QString &key, bool on);
@@ -107,6 +121,8 @@ signals:
     void stateChanged();
 
 private:
+    static QUrl countAddress();
+    void count(const QString &what);
     void findDrives();
     void findImages();
     void findReleases();
@@ -125,6 +141,8 @@ private:
 
     bool m_looking = true, m_canRestart = false, m_canStart = false, m_plain = false;
     QString m_version = LIFTOFF_VERSION;
+    QString m_mode = "simple";
+    bool m_counting = true;
     std::atomic<bool> m_cancelled = false;  // also read while copying
     QJsonObject m_facts, m_answers, m_files;
     QJsonArray m_printers;

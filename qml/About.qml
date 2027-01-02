@@ -43,7 +43,7 @@ C.Popup {
             Column {
                 width: parent.width; spacing: 8
                 Words { width: parent.width; text: T.t("about_more") }
-                Words { width: parent.width; text: T.t("about_private"); color: Look.soft; font.pixelSize: 14 }
+                Words { width: parent.width; text: T.t(L.counts ? "about_private_count" : "about_private"); color: Look.soft; font.pixelSize: 14 }
             }
             Flow {
                 width: parent.width; spacing: 8

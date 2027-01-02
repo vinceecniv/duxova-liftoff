@@ -5,6 +5,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
+#include <QSettings>
 #include <QSignalSpy>
 #include <QCryptographicHash>
 #include <QTemporaryDir>
@@ -334,6 +335,55 @@ private slots:
         a = l.build(false);
         QCOMPARE(a.take("came_from").toString(), QSysInfo::productType());
         QCOMPARE(a, (QJsonObject{{"duxova_answers", 1}, {"made_with", "liftoff"}, {"desktop", QJsonObject{{"window_manager", "niri"}}}}));
+    }
+    void counts()
+    {
+        QTemporaryDir own;
+        qputenv("XDG_CONFIG_HOME", own.path().toUtf8());
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QList<QByteArray> came;
+        connect(&server, &QTcpServer::newConnection, this, [&] {
+            QTcpSocket *socket = server.nextPendingConnection();
+            connect(socket, &QTcpSocket::readyRead, this, [&came, socket, all = std::make_shared<QByteArray>()] {
+                *all += socket->readAll();
+                if (!all->endsWith('}'))
+                    return;
+                came.append(*all);
+                socket->write("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n");
+                socket->disconnectFromHost();
+            });
+        });
+        computer({{"user", QJsonObject{{"name", "jane"}, {"full_name", "Jane Doe"}}}});
+        {
+            Liftoff l;  // no address: nothing is counted, and nobody is told that it is
+            QVERIFY(!l.counts() && !l.build(false).contains("count"));
+        }
+        qputenv("LIFTOFF_COUNT", QString("http://127.0.0.1:%1/").arg(server.serverPort()).toUtf8());
+        {
+            Liftoff l;
+            QVERIFY(l.counts() && l.counting() && l.build(false)["count"].toBool());
+            QTest::qWait(200);
+            QCOMPARE(came.size(), 0);  // not by itself
+            l.opened();
+            l.opened();
+            QTRY_COMPARE(came.size(), 1);
+            const QJsonObject said = QJsonDocument::fromJson(came[0].mid(came[0].indexOf("\r\n\r\n") + 4)).object();
+            QCOMPARE(said.keys(), (QStringList{"language", "system", "version", "what"}));
+            QVERIFY(!came[0].contains("ane"));
+            QCOMPARE(l.message("made").keys(), (QStringList{"kind", "language", "mode", "system", "version", "what"}));
+            l.setCounting(false);
+        }
+        {
+            Liftoff l;  // it is remembered, and goes along
+            QVERIFY(l.counts() && !l.counting() && l.build(false)["count"] == QJsonValue(false));
+            QSettings("duxova", "liftoff").remove("counted");
+            l.opened();
+            QTest::qWait(300);
+            QCOMPARE(came.size(), 1);
+        }
+        qunsetenv("LIFTOFF_COUNT");
+        qunsetenv("XDG_CONFIG_HOME");
     }
     void picture()
     {

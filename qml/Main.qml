@@ -12,10 +12,12 @@ C.ApplicationWindow {
     color: Look.surface
 
     property string mode: "simple"  // plain, simple or fine
-    onModeChanged: L.plain = mode === "plain"
+    onModeChanged: { L.plain = mode === "plain"; L.mode = mode }
+    // Not at once: first everybody can see that it counts, and turn that off.
+    Timer { interval: 15000; running: L.counts && window.active && !L.looking; onTriggered: L.opened() }
     // For the pictures and the tests.
     property string show: ""
-    onShowChanged: { if (show === "plain") mode = show; if (show.startsWith("fine-")) { mode = "fine"; fineView.section = show.slice(5) } if (show.startsWith("confirm")) confirm.open(); if (show === "confirm-passwords" || show === "confirm-two") confirm.passwords = true; if (show === "confirm-two") confirm.same = false; if (show === "confirm-weak") { confirm.passwords = true; L.password = L.passphrase = "kat" } if (show.startsWith("ahead-")) work.ahead.at = Number(show.slice(6)); if (show === "off") for (const key of ["language", "wifi", "screens", "theme"]) L.take(key, false); if (["about", "about-text"].includes(show)) about.open(); if (show === "about-text") about.read(about.parts[1]); if (show === "about-printers") simpleView.printers.open(); if (show === "how") simpleView.how.open(); if (show === "keys") work.keys.open(); if (show === "restart") work.restart.open() }
+    onShowChanged: { if (show === "plain") mode = show; if (show.startsWith("fine-")) { mode = "fine"; fineView.section = show.slice(5) } if (show.startsWith("confirm")) confirm.open(); if (show === "confirm-passwords" || show === "confirm-two") confirm.passwords = true; if (show === "confirm-two") confirm.same = false; if (show === "confirm-weak") { confirm.passwords = true; L.password = L.passphrase = "kat" } if (show.startsWith("ahead-")) work.ahead.at = Number(show.slice(6)); if (show === "off") for (const key of ["language", "wifi", "screens", "theme"]) L.take(key, false); if (["about", "about-text"].includes(show)) about.open(); if (show === "about-text") about.read(about.parts[1]); if (show === "about-printers") simpleView.printers.open(); if (show === "counting") counting.open(); if (show === "how") simpleView.how.open(); if (show === "keys") work.keys.open(); if (show === "restart") work.restart.open() }
 
     function begin() {
         if (L.drive === "image") saveAs.open(); else confirm.open()
@@ -75,8 +77,16 @@ C.ApplicationWindow {
         }
         Bar {
             id: bar
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 24 }
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 24; bottomMargin: L.counts ? 38 : 24 }
             onGo: window.begin()
+        }
+        // Small, but always in sight.
+        Item {
+            visible: L.counts
+            anchors { horizontalCenter: parent.horizontalCenter; top: bar.bottom; topMargin: 5 }
+            width: said.implicitWidth + 24; height: 28
+            Words { id: said; anchors.centerIn: parent; text: T.t(L.counting ? "count_on" : "count_off"); color: Look.soft; font.pixelSize: 13; font.underline: true; wrapMode: Text.NoWrap }
+            Tap { radius: 14; label: said.text; onPressedOn: counting.open() }
         }
     }
     Work {
@@ -90,6 +100,7 @@ C.ApplicationWindow {
     Frame { id: frame; anchors.fill: parent; window: window; ink: L.state === "home" ? Look.soft : Look.heroInk }
     Confirm { id: confirm }
     About { id: about }
+    Counting { id: counting }
 
     onClosing: close => { if (["writing", "verifying", "downloading", "preparing"].includes(L.state)) { close.accepted = false; L.cancel() } }
 }

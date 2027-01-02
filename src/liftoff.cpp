@@ -11,6 +11,7 @@
 #include <QNetworkInformation>
 #include <QNetworkReply>
 #include <QRegularExpression>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <QThreadPool>
@@ -43,6 +44,7 @@ Liftoff::Liftoff(QObject *parent) : QObject(parent)
     }
     if (const QString other = qEnvironmentVariable("LIFTOFF_METERED"); !other.isEmpty())
         m_metered = other == "1";
+    m_counting = QSettings("duxova", "liftoff").value("count", true).toBool();
     findImages();
     findReleases();
     look();
@@ -75,6 +77,57 @@ QString Liftoff::engine() const
             if (QFileInfo(path + end).isFile())
                 return path + end;
     return "liftoff-engine";
+}
+
+// ---------------------------------------------------------------- counting
+
+QUrl Liftoff::countAddress()
+{
+    if (qEnvironmentVariableIsSet("LIFTOFF_COUNT"))
+        return QUrl(qEnvironmentVariable("LIFTOFF_COUNT"));
+    return qEnvironmentVariableIsSet("LIFTOFF_COMPUTER") ? QUrl() : QUrl(countUrl);  // tests and pictures are no users
+}
+
+void Liftoff::setCounting(bool on)
+{
+    m_counting = on;
+    QSettings("duxova", "liftoff").setValue("count", on);
+    emit changed();
+}
+
+QVariantMap Liftoff::message(const QString &what) const
+{
+    QVariantMap said{{"what", what}, {"system", QSysInfo::productType().toLower()}, {"language", QLocale::system().language() == QLocale::C ? "en" : QLocale::system().name().section('_', 0, 0)}, {"version", m_version}};
+    if (what != "opened") {
+        said["kind"] = m_drive == "image" ? "image" : "stick";
+        said["mode"] = m_plain ? "plain" : m_mode == "fine" ? "fine" : "simple";
+    }
+    return said;
+}
+
+void Liftoff::count(const QString &what)
+{
+    if (!counts() || !m_counting)
+        return;
+    QNetworkRequest request(countAddress());
+    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+    request.setHeader(QNetworkRequest::UserAgentHeader, "Duxova Liftoff");
+    request.setTransferTimeout(10000);
+    QNetworkReply *reply = m_net.post(request, QJsonDocument(QJsonObject::fromVariantMap(message(what))).toJson(QJsonDocument::Compact));
+    connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);  // it is no problem of anybody when this fails
+}
+
+void Liftoff::opened()
+{
+    if (!counts() || !m_counting)
+        return;
+    // The day stays on this computer.
+    QSettings settings("duxova", "liftoff");
+    const QString today = QDate::currentDate().toString(Qt::ISODate);
+    if (settings.value("counted").toString() == today)
+        return;
+    settings.setValue("counted", today);
+    count("opened");
 }
 
 // ---------------------------------------------------------------- this computer
@@ -306,6 +359,9 @@ QJsonObject Liftoff::build(bool image) const
     static const QRegularExpression known("^[a-z0-9][a-z0-9._-]{0,39}$");
     if (const QString from = QSysInfo::productType().toLower(); from != "unknown" && known.match(from).hasMatch())
         out["came_from"] = from;
+    // The choice made here is also that of the new Duxova, which says once that it started.
+    if (counts())
+        out["count"] = m_counting;
     // A virtual machine has neither the screens nor the Wi-Fi of this computer.
     if (image) {
         if (m_answers["unattended"].toBool())
@@ -541,6 +597,7 @@ void Liftoff::fail(const QString &code)
         home();
         return;
     }
+    count("failed");
     m_problem = code;
     go("failed");
 }
@@ -561,6 +618,7 @@ void Liftoff::start(const QUrl &target)
         return;
     m_cancelled = false;
     m_problem.clear();
+    opened();
     go("preparing");
     // The passwords of the chosen networks: now, and not at the start, so nobody is asked for what stays here.
     QStringList names;
@@ -730,8 +788,10 @@ void Liftoff::writeDrive(const QString &image)
         m_writer = nullptr;
         m_tail.reset();
         m_result.clear();
-        if (good)
+        if (good) {
+            count("made");
             go("done", 1);
+        }
         else
             fail(*last);
     };
@@ -780,6 +840,7 @@ void Liftoff::writeImage(const QString &image)
             if (!code.isEmpty())
                 return fail(code);
             m_result = target;
+            count("made");
             go("done", 1);
         });
     });
