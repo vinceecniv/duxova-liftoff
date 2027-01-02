@@ -426,6 +426,15 @@ private slots:
         QTRY_COMPARE(l.property("state").toString(), "done");
         QCOMPARE(bytes(iso), before);
         QVERIFY(bytes(target).contains("DUXOVA-ANSWERS\n"));
+        QCOMPARE(l.property("result").toString(), QDir::toNativeSeparators(target));
+        QCOMPARE(l.property("resultSize").toLongLong(), QFileInfo(target).size());
+        QCOMPARE(l.property("images").toList()[0].toMap()["filled"], QVariant(false));
+        QVERIFY(QFile::copy(target, dir.filePath("iso/Duxova-mine.iso")));  // with choices in it
+        const QVariantList both = Liftoff().property("images").toList();
+        QVERIFY(QFile::remove(dir.filePath("iso/Duxova-mine.iso")));
+        QCOMPARE(both.size(), 2);
+        for (const QVariant &one : both)
+            QCOMPARE(one.toMap()["filled"].toBool(), one.toMap()["file"] == "Duxova-mine.iso");
 #ifndef Q_OS_WIN  // there the folder decides who may read it
         QVERIFY(!(QFile::permissions(target) & (QFile::ReadGroup | QFile::ReadOther)));
 #endif
@@ -433,6 +442,28 @@ private slots:
         l.start(QUrl::fromLocalFile(iso));  // never over the ISO itself
         QTRY_COMPARE(l.property("problem").toString(), "same");
         QCOMPARE(bytes(iso), before);
+    }
+    void saysHowFast()
+    {
+        // LIFTOFF_BIG is a folder with a real ISO: a small one is ready before there is a speed.
+        if (!qEnvironmentVariableIsSet("LIFTOFF_BIG"))
+            return;
+        const QByteArray images = qgetenv("LIFTOFF_IMAGES");
+        qputenv("LIFTOFF_IMAGES", qgetenv("LIFTOFF_BIG"));
+        Liftoff l;
+        qputenv("LIFTOFF_IMAGES", images);
+        QStringList said;
+        connect(&l, &Liftoff::stateChanged, &l, [&] {
+            const QString now = QString("%1/s, %2 min").arg(l.sizeText(l.property("speed").toDouble(), 0)).arg(l.property("minutes").toInt());
+            if (l.property("speed").toDouble() > 0 && (said.isEmpty() || said.last() != now))
+                said.append(now);
+        });
+        l.choose("image");
+        l.start(QUrl::fromLocalFile(qEnvironmentVariable("LIFTOFF_BIG") + "/made.iso"));
+        QTRY_COMPARE_WITH_TIMEOUT(l.property("state").toString(), "done", 60000);
+        QFile::remove(qEnvironmentVariable("LIFTOFF_BIG") + "/made.iso");
+        qInfo() << said;
+        QVERIFY(!said.isEmpty());
     }
     void waitsForPrinters()
     {

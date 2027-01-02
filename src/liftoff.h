@@ -61,7 +61,8 @@ class Liftoff : public QObject
     Q_PROPERTY(int minutes MEMBER m_minutes NOTIFY stateChanged)      // until this step is over: 0 is less than one, -1 is not known
     Q_PROPERTY(double part MEMBER m_part NOTIFY stateChanged)
     Q_PROPERTY(QString problem MEMBER m_problem NOTIFY stateChanged)
-    Q_PROPERTY(QString result MEMBER m_result NOTIFY stateChanged)
+    Q_PROPERTY(QString result MEMBER m_result NOTIFY stateChanged)    // the ISO that was made
+    Q_PROPERTY(double resultSize MEMBER m_resultSize NOTIFY stateChanged)
     Q_PROPERTY(bool updated READ updated CONSTANT)                    // this one was opened by the version before it
     Q_PROPERTY(QVariantMap update MEMBER m_update NOTIFY changed)     // of this app: version, state ("", busy, ready or failed) and part; empty without one
     Q_PROPERTY(bool released MEMBER m_released NOTIFY stateChanged)    // the drive that was made can be taken out
@@ -112,6 +113,7 @@ public:
     Q_INVOKABLE QString localeName(const QString &code) const;
     QVariantList bootKeys() const;
     bool tiling() const;
+    Q_INVOKABLE void showFile(const QString &path) const;  // in the file manager
     static int calmMinutes(int shown, double seconds);  // what to show next, without going back and forth
     Q_INVOKABLE QString sizeText(double bytes, int decimals = 1) const;
     Q_INVOKABLE QStringList languages() const;
@@ -164,6 +166,7 @@ private:
     QVariantMap m_releases, m_update, m_updateFile;
     bool m_released = false;
     QString m_driveName, m_made, m_starting, m_code;
+    double m_resultSize = 0, m_written = 0;
     double m_part = -1, m_fetched = -1, m_speed = 0, m_fetchSpeed = 0, m_fetchBefore = 0;
     int m_minutes = -1, m_fetchMinutes = -1;
     QElapsedTimer m_measured, m_fetchMeasured;

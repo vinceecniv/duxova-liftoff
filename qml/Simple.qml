@@ -64,8 +64,8 @@ Item {
             id: words
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: hero.low ? 26 : 32; topMargin: hero.low ? 24 : 40 }
             spacing: hero.low ? 10 : 14
-            Words { width: parent.width; text: T.t(L.plain ? "plain_title" : "hero"); color: Look.heroInk; weight: 700; font.pixelSize: hero.low ? 30 : 36; lineHeight: 1.02 }
-            Words { width: parent.width; text: T.t(L.plain ? "plain_more" : L.facts.duxova ? "hero_again" : "hero_more"); color: Look.heroInk; font.pixelSize: hero.low ? 14 : 16; lineHeight: 1.15 }
+            Words { width: parent.width; text: T.t(L.plain ? (L.drive === "image" ? "plain_title_iso" : "plain_title") : "hero"); color: Look.heroInk; weight: 700; font.pixelSize: hero.low ? 30 : 36; lineHeight: 1.02 }
+            Words { width: parent.width; text: T.t(L.plain ? (L.drive === "image" ? "plain_more_iso" : "plain_more") : L.facts.duxova ? "hero_again" : "hero_more"); color: Look.heroInk; font.pixelSize: hero.low ? 14 : 16; lineHeight: 1.15 }
             // The steps, where the window has the room.
             Column {
                 width: parent.width; spacing: 10; topPadding: 6; bottomPadding: 4
@@ -121,20 +121,36 @@ Item {
 
     Item {
         anchors { left: hero.right; leftMargin: 28; right: parent.right; top: parent.top; bottom: parent.bottom }
+        // A short list, in the middle of the height.
         Column {
-            id: points
-            anchors.fill: parent
-            spacing: 12
+            anchors { left: parent.left; right: parent.right; leftMargin: 20; rightMargin: 20; verticalCenter: parent.verticalCenter }
+            spacing: hero.low ? 14 : 28
             visible: L.plain
             Repeater {
                 model: [{ icon: "shield", text: "plain_1" }, { icon: "checklist", text: "plain_2" }, { icon: "group", text: "plain_3" }]
-                Rectangle {
+                Row {
                     id: point
                     required property var modelData
-                    width: points.width; height: (points.height - 24) / 3
-                    radius: 28; color: Look.tint
-                    Rectangle { id: sign; x: 24; anchors.verticalCenter: parent.verticalCenter; width: 56; height: 56; radius: 18; color: Look.primary; Symbol { anchors.centerIn: parent; icon: point.modelData.icon; filled: true; font.pixelSize: 28; color: Look.primaryInk } }
-                    Words { anchors { left: sign.right; leftMargin: 20; right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter } text: T.t(point.modelData.text); weight: 500; font.pixelSize: 18; color: Look.tintInk }
+                    width: parent.width; spacing: 20
+                    Rectangle { width: 52; height: 52; radius: 17; color: Look.tint; Symbol { anchors.centerIn: parent; icon: point.modelData.icon; filled: true; font.pixelSize: 26; color: Look.primary } }
+                    Words { width: parent.width - 72; anchors.verticalCenter: parent.verticalCenter; text: T.t(point.modelData.text); weight: 500; font.pixelSize: 18 }
+                }
+            }
+            // Without choices the new ISO is the one that is here already.
+            Rectangle {
+                readonly property var here: L.drive === "image" ? L.images.find(i => i.path === L.image && !i.filled) : undefined
+                id: same
+                visible: !!here
+                width: parent.width; height: why.height + 36; radius: 22; color: Look.card
+                Symbol { id: note; x: 20; y: 18; icon: "info"; filled: true; color: Look.primary }
+                Column {
+                    id: why
+                    anchors { left: note.right; leftMargin: 14; right: parent.right; rightMargin: 20; top: parent.top; topMargin: 18 }
+                    spacing: 4
+                    Words { width: parent.width; text: T.t("same_iso"); weight: 650; font.pixelSize: 16 }
+                    Words { width: parent.width; text: T.t("same_iso_more", same.here?.file ?? ""); color: Look.soft }
+                    Item { width: 1; height: 6 }
+                    Action { kind: "tint"; icon: "folder_open"; text: T.t("open_folder"); onClicked: L.showFile(same.here.path) }
                 }
             }
         }

@@ -50,7 +50,7 @@ int main(int argc, char *argv[])
         if (const QStringList size = qEnvironmentVariable("LIFTOFF_SIZE").split('x'); size.size() == 2)
             window->resize(size[0].toInt(), size[1].toInt());
         QTimer::singleShot(700, window, [=, &liftoff] {
-            if (arguments.value(at + 2) == "image")
+            if (QStringList{"image", "plain-iso"}.contains(arguments.value(at + 2)))
                 liftoff.choose("image");
             window->setProperty("show", arguments.value(at + 2));
             if (const QString state = arguments.value(at + 3); !state.isEmpty()) {
@@ -67,6 +67,11 @@ int main(int argc, char *argv[])
                         liftoff.setProperty("state", over ? "done" : "verifying");
                         liftoff.setProperty("part", over ? 1 : 0);
                     });
+                } else if (name == "done-iso") {
+                    liftoff.setProperty("plain", value == "plain");
+                    liftoff.setProperty("result", value == "long" ? "/home/emma/Documenten/Virtuele machines/Besturingssystemen/Proefinstallaties/Duxova-voor-de-nieuwe-laptop-van-Emma.iso" : "/home/emma/Downloads/Duxova-my-computer.iso");
+                    liftoff.setProperty("resultSize", 4.21e9);
+                    liftoff.setProperty("state", "done");
                 } else {
                     liftoff.setProperty("driveName", "SanDisk Ultra Fit");
                     liftoff.setProperty("code", "K7PM4XQD");

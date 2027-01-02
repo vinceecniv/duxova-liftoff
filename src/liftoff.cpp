@@ -3,6 +3,7 @@
 #include "computer.h"
 #include "download.h"
 #include <QCoreApplication>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -482,7 +483,10 @@ static QVariantMap imageInfo(const QString &path)
         return {};
     static const QRegularExpression version("(\\d+)-(\\d{4})(\\d{2})(\\d{2})");
     const auto match = version.match(QFileInfo(path).fileName());
-    return {{"path", path}, {"file", QFileInfo(path).fileName()}, {"size", double(QFileInfo(path).size())},
+    // Somebody's choices are in it already: a plain copy of it is not the same.
+    QFile file(path);
+    const bool filled = file.open(QIODevice::ReadOnly) && file.seek(Answers::place(path)->offset) && file.read(16).startsWith("DUXOVA-ANSWERS");
+    return {{"path", path}, {"filled", filled}, {"file", QFileInfo(path).fileName()}, {"size", double(QFileInfo(path).size())},
             {"version", match.hasMatch() ? match.captured(1) : QString()}, {"date", match.hasMatch() ? match.captured(2) + match.captured(3) + match.captured(4) : QString()}};
 }
 
@@ -695,6 +699,32 @@ static bool release(const QString &device)
 #else
     return QProcess::execute("sh", {"-c", "for part in \"$1\" \"$1\"[0-9]* \"$1\"p[0-9]*; do [ -e \"$part\" ] && udisksctl unmount --no-user-interaction -b \"$part\"; done > /dev/null 2>&1\n"
                                           "exec udisksctl power-off --no-user-interaction -b \"$1\" > /dev/null 2>&1", "sh", device}) == 0;
+#endif
+}
+
+void Liftoff::showFile(const QString &path) const
+{
+    if (path.isEmpty())
+        return;
+#ifdef Q_OS_WIN
+    const std::wstring file = (QDir(qEnvironmentVariable("SystemRoot")).filePath("explorer.exe")).toStdWString(), what = ("/select,\"" + QDir::toNativeSeparators(path) + '"').toStdWString();
+    ShellExecuteW(nullptr, L"open", file.c_str(), what.c_str(), nullptr, SW_SHOWNORMAL);
+#else
+    // With the file selected, where the file manager can do that; otherwise its folder.
+    const QUrl folder = QUrl::fromLocalFile(QFileInfo(path).path());
+    QString file = QString::fromLatin1(QUrl::fromLocalFile(path).toEncoded());
+    file.replace('\'', "%27");
+    auto *ask = new QProcess(QCoreApplication::instance());
+    const auto ended = [ask, folder](bool good) {
+        ask->disconnect();
+        ask->deleteLater();
+        if (!good)
+            QDesktopServices::openUrl(folder);
+    };
+    connect(ask, &QProcess::finished, ask, [ended](int code, QProcess::ExitStatus status) { ended(status == QProcess::NormalExit && code == 0); });
+    connect(ask, &QProcess::errorOccurred, ask, [ended](QProcess::ProcessError error) { if (error == QProcess::FailedToStart) ended(false); });
+    ask->start("gdbus", {"call", "--session", "--timeout", "5", "--dest", "org.freedesktop.FileManager1", "--object-path", "/org/freedesktop/FileManager1",
+                         "--method", "org.freedesktop.FileManager1.ShowItems", "['" + file + "']", ""});
 #endif
 }
 
@@ -920,6 +950,9 @@ void Liftoff::writeImage(const QString &image)
         return fail("same");
     if (QStorageInfo(QFileInfo(m_target).path()).bytesAvailable() < QFileInfo(image).size())
         return fail("space");
+    m_speed = m_written = 0;
+    m_minutes = -1;
+    m_measured.start();
     go("writing", 0);
     QThreadPool::globalInstance()->start([this, image, target = m_target, answers = m_plain ? QJsonObject() : build(true)] {
         QString code;
@@ -937,7 +970,18 @@ void Liftoff::writeImage(const QString &image)
                 else if (data.isEmpty() || to.write(data) != data.size())
                     code = "save";
                 done += data.size();
-                QMetaObject::invokeMethod(this, [this, done, all] { if (m_state == "writing") go("writing", double(done) / all); });
+                QMetaObject::invokeMethod(this, [this, done, all] {
+                    if (m_state != "writing")
+                        return;
+                    // A fast drive is ready in seconds, so the first number comes soon.
+                    if (const qint64 passed = m_measured.elapsed(); passed >= (m_speed > 0 ? 1500 : 600)) {
+                        const double now = (done - std::exchange(m_written, done)) * 1000.0 / passed;
+                        m_speed = m_speed > 0 ? 0.5 * m_speed + 0.5 * now : now;
+                        m_minutes = m_speed > 0 ? calmMinutes(m_minutes, (all - done) / m_speed) : -1;
+                        m_measured.start();
+                    }
+                    go("writing", double(done) / all);
+                });
             }
             to.close();
             if (code.isEmpty() && !Answers::put(to.fileName(), answers).isEmpty())
@@ -954,6 +998,7 @@ void Liftoff::writeImage(const QString &image)
             if (!code.isEmpty())
                 return fail(code);
             m_result = QDir::toNativeSeparators(target);
+            m_resultSize = QFileInfo(target).size();
             count("made");
             go("done", 1);
         });

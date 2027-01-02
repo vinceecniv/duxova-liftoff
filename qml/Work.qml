@@ -141,7 +141,47 @@ Rectangle {
                 Symbol { anchors.centerIn: parent; icon: "priority_high"; color: Look.errorInk; font.pixelSize: 38; font.weight: 600 }
             }
             Words { width: parent.width; weight: 700; font.pixelSize: 32; text: T.t(root.failed ? "failed" : L.result ? "done_iso" : "done") }
-            Words { width: parent.width; color: Look.soft; font.pixelSize: 16; visible: root.failed || L.result; text: root.failed ? T.t("error_" + L.problem) : T.t(L.plain ? "done_iso_plain" : "done_iso_more", L.result) }
+            Words { width: parent.width; color: Look.soft; font.pixelSize: 16; visible: root.failed; text: T.t("error_" + L.problem) }
+            // The ISO, as a file manager shows it, and what to do with it.
+            Column {
+                width: parent.width; spacing: 11 + 11 * box.air
+                visible: root.done && L.result
+                Rectangle {
+                    width: parent.width; height: facts.height + 32 + 12 * box.air; radius: 18; color: Look.card
+                    Rectangle {
+                        id: paper
+                        x: 16; anchors.verticalCenter: parent.verticalCenter
+                        width: 60; height: 60; radius: 18; color: Look.primary
+                        Symbol { anchors.centerIn: parent; icon: "album"; filled: true; color: Look.primaryInk; font.pixelSize: 34 }
+                    }
+                    Column {
+                        id: facts
+                        readonly property int cut: Math.max(L.result.lastIndexOf("/"), L.result.lastIndexOf("\\"))
+                        anchors { left: paper.right; leftMargin: 16; right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                        spacing: 3
+                        Words { width: parent.width; text: L.result.slice(facts.cut + 1); weight: 650; font.pixelSize: 17; wrapMode: Text.NoWrap; elide: Text.ElideMiddle }
+                        Words { width: parent.width; text: L.result.slice(0, Math.max(1, facts.cut)); color: Look.soft; font.pixelSize: 14; wrapMode: Text.NoWrap; elide: Text.ElideMiddle }
+                        Words { width: parent.width; text: "ISO · " + L.sizeText(L.resultSize, 1); color: Look.soft; font.pixelSize: 14 }
+                    }
+                }
+                Repeater {
+                    model: [T.t("iso_1"), T.t("iso_2"), T.t(L.plain ? "iso_3_plain" : "iso_3")]
+                    Row {
+                        id: turn
+                        required property var modelData
+                        required property int index
+                        width: parent.width; spacing: 14
+                        Rectangle { width: 32; height: 32; radius: 16; color: Look.tint; Words { anchors.centerIn: parent; text: turn.index + 1; weight: 700; color: Look.tintInk } }
+                        Words { width: parent.width - 46; topPadding: 5; text: turn.modelData; font.pixelSize: 16 }
+                    }
+                }
+                Rectangle {
+                    visible: !L.plain
+                    width: parent.width; height: Math.max(24, mine.height) + 24 + 12 * box.air; radius: 18; color: Look.pink
+                    Symbol { id: shut; x: 14; anchors.verticalCenter: parent.verticalCenter; icon: "lock"; filled: true; font.pixelSize: 24; color: mine.color }
+                    Words { id: mine; anchors { left: shut.right; leftMargin: 12; right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } color: Look.dark ? "#ffd8e4" : "#31111d"; font.pixelSize: 14; text: T.t("iso_private") }
+                }
+            }
             Column {
                 width: parent.width; spacing: 11 + 11 * box.air
                 visible: root.done && !L.result
@@ -218,6 +258,7 @@ Rectangle {
                 anchors.right: parent.right; spacing: 8; topPadding: 6
                 readonly property bool start: root.done && !L.result && L.canStart
                 Action { visible: root.done && !L.result && L.canRestart && !L.canStart; kind: "plain"; text: T.t("restart"); onClicked: L.restart() }
+                Action { visible: root.done && L.result; kind: "tint"; icon: "folder_open"; text: T.t("open_folder"); onClicked: L.showFile(L.result) }
                 Action { kind: parent.start ? "plain" : "main"; text: T.t(root.failed ? "back" : "ready"); onClicked: root.failed ? L.home() : L.finish() }
                 Action { visible: parent.start; icon: "liftoff"; text: T.t("start_now"); onClicked: { L.starting = ""; restart.open() } }
             }
