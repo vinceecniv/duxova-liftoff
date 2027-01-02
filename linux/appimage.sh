@@ -11,7 +11,7 @@ podman run --rm --security-opt label=disable -e JOBS -v "$PWD:/src" liftoff-appi
   [ -x engine/liftoff-engine ] && [ engine/liftoff-engine -nt /src/engine/cli.cpp ] && [ engine/liftoff-engine -nt /src/engine/patch.py ] || JOBS=${JOBS:-5} nice /src/engine/get.sh /src/out/appimage/engine
   cmake -S /src -B app -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -Dengine=/src/out/appimage/engine > app.log; ninja -C app > ninja.log || { grep -v "^\[" ninja.log; exit 1; }
   rm -rf AppDir; DESTDIR=$PWD/AppDir cmake --install app > /dev/null; rm -r AppDir/usr/share/polkit-1  # only for a package
-  python3 /src/linux/appdir.py AppDir "$CMAKE_PREFIX_PATH"
+  python3 /src/linux/appdir.py AppDir "$CMAKE_PREFIX_PATH" "$(sed -n "s/^CMAKE_PROJECT_VERSION:STATIC=//p" app/CMakeCache.txt)"
   rm -f fs; mksquashfs AppDir fs -root-owned -noappend -comp zstd -Xcompression-level 19 -quiet -no-progress
   cat runtime fs > new; chmod 755 new; mv -f new /src/out/Duxova-Liftoff-x86_64.AppImage; rm fs  # moved: the old one may be open'
 ls -l out/Duxova-Liftoff-x86_64.AppImage

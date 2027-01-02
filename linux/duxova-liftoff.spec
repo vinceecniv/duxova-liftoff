@@ -24,5 +24,6 @@ cp -a /src/out/root/. %{buildroot}/
 %{_bindir}/duxova-liftoff
 %{_libexecdir}/duxova-liftoff/
 %{_datadir}/applications/*.desktop
+%{_datadir}/metainfo/*.metainfo.xml
 %{_datadir}/polkit-1/actions/*.policy
 %{_datadir}/icons/hicolor/scalable/apps/*.svg

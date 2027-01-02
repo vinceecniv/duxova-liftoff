@@ -1,4 +1,5 @@
 #include <windows.h>
+#pragma code_page(65001)
 
 // The name and the icon are also what the question for an administrator shows.
 IDI_ICON1 ICON "@CMAKE_SOURCE_DIR@/out/windows/icon.ico"
@@ -15,8 +16,10 @@ PRODUCTVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_
             VALUE "CompanyName", "Duxova"
             VALUE "FileDescription", "Duxova Liftoff"
             VALUE "ProductName", "Duxova Liftoff"
+            VALUE "InternalName", "Duxova-Liftoff"
             VALUE "OriginalFilename", "Duxova-Liftoff.exe"
-            VALUE "LegalCopyright", "MIT License"
+            VALUE "LegalCopyright", "© 2027 vinceecniv, MIT License"
+            VALUE "Comments", "https://github.com/duxova/liftoff"
             VALUE "FileVersion", "@PROJECT_VERSION@"
             VALUE "ProductVersion", "@PROJECT_VERSION@"
         }

@@ -7,4 +7,5 @@ RUN dnf -qy install dnf-plugins-core epel-release && dnf config-manager --set-en
       openssl-devel gpgme-devel libgcrypt-devel gnutls-devel nettle-devel libidn2-devel liburing-devel systemd-devel libdrm-devel dbus-devel glib2-devel krb5-devel zlib-devel \
  && dnf clean all
 RUN python3 -m pip install -q aqtinstall==3.3.0 && python3 -m aqt install-qt linux desktop 6.10.1 linux_gcc_64 -O /opt/qt -m qtimageformats && rm -f aqtinstall.log
+RUN dnf -qy install --setopt=install_weak_deps=False librsvg2-tools && dnf clean all
 ENV CMAKE_PREFIX_PATH=/opt/qt/6.10.1/gcc_64

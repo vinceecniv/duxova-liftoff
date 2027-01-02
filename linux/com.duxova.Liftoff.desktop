@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Duxova Liftoff
-Comment=Make a USB drive with Duxova that already knows you
+@COMMENT@
 Exec=duxova-liftoff
 Icon=com.duxova.Liftoff
 Categories=System;Utility;Qt;

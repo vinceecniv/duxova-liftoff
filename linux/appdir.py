@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Complete an AppDir: Qt, the other libraries and the start script. Usage: appdir.py <AppDir> <Qt>
+"""Complete an AppDir: Qt, the other libraries and the start script. Usage: appdir.py <AppDir> <Qt> <version>
 
 The libraries find each other through their own path ($ORIGIN) and not through LD_LIBRARY_PATH: that would also reach the
 programs of the system that Liftoff starts.
@@ -51,7 +51,9 @@ for file in [p for p in app.rglob("*") if binary(p)]:
 shutil.copy2(usr / "bin/qt.conf", usr / "libexec/duxova-liftoff/qt.conf"); (usr / "libexec/duxova-liftoff/qt.conf").write_text("[Paths]\nPrefix=../..\nPlugins=plugins\n")
 name = "com.duxova.Liftoff"
 shutil.copy2(usr / f"share/applications/{name}.desktop", app); shutil.copy2(usr / f"share/icons/hicolor/scalable/apps/{name}.svg", app)
-(app / ".DirIcon").symlink_to(f"{name}.svg")
+with (app / f"{name}.desktop").open("a") as launcher: launcher.write(f"X-AppImage-Name=Duxova Liftoff\nX-AppImage-Version={sys.argv[3]}\nX-AppImage-Arch=x86_64\n")
+# A PNG: file managers show this one, and do not all read an SVG here.
+subprocess.run(["rsvg-convert", "-w", "256", "-h", "256", app / f"{name}.svg", "-o", app / ".DirIcon"], check=True)
 shutil.copytree(here.parent / "LICENSES", usr / "share/licenses/duxova-liftoff"); shutil.copy2(here.parent / "LICENSE", usr / "share/licenses/duxova-liftoff")
 start = app / "AppRun"; start.write_text('''#!/bin/sh
 # As administrator this file starts itself again, for one of its helpers.
