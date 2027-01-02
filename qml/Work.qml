@@ -176,7 +176,7 @@ Rectangle {
                                     Item {
                                         width: other.implicitWidth; height: 26
                                         Words { id: other; anchors.verticalCenter: parent.verticalCenter; text: T.t("keys_other"); weight: 600; font.pixelSize: 14; font.underline: true; color: Look.primary; wrapMode: Text.NoWrap }
-                                        Tap { radius: 8; label: other.text; onPressedOn: keys.open() }
+                                        Tap { radius: 8; label: other.text; onPressedOn: root.keys.open() }
                                     }
                                 }
                             }
