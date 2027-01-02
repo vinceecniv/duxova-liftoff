@@ -4912,5 +4912,23 @@
   "ja": "設定とパスワードは、作成するUSBメモリーまたはISOにだけ保存されます。Liftoffの利用回数は匿名で集計していますが、ウィンドウの下でオフにできます。",
   "ko": "설정과 비밀번호는 만드는 USB나 ISO에만 저장됩니다. Liftoff 사용 횟수는 익명으로 집계하며, 창 아래에서 끌 수 있습니다.",
   "zh": "你的设置和密码只会写入你制作的 U 盘或 ISO。我们会匿名统计 Liftoff 的使用次数，可在窗口底部关闭。"
+ },
+ "searching": {
+  "en": "Searching…",
+  "nl": "Even zoeken…",
+  "de": "Wird gesucht…",
+  "fr": "Recherche…",
+  "es": "Buscando…",
+  "it": "Ricerca in corso…",
+  "pt": "Procurando…",
+  "pl": "Szukamy…",
+  "ru": "Идёт поиск…",
+  "uk": "Триває пошук…",
+  "sv": "Söker…",
+  "hu": "Keresés…",
+  "vi": "Đang tìm…",
+  "ja": "検索中…",
+  "ko": "찾는 중…",
+  "zh": "正在搜索…"
  }
 }

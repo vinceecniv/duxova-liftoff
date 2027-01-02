@@ -134,7 +134,7 @@ void Liftoff::opened()
 
 void Liftoff::look()
 {
-    m_looking = true;
+    m_looking = m_searching = true;
     emit changed();
     const auto done = [this](const QJsonObject &found) {
         m_answers = found["answers"].toObject();
@@ -168,7 +168,16 @@ void Liftoff::look()
     const QString file = qEnvironmentVariable("LIFTOFF_COMPUTER");  // for the tests and the pictures
     if (!file.isEmpty()) {
         QFile f(file);
-        done(f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).object() : QJsonObject());
+        QJsonObject found = f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).object() : QJsonObject();
+        const int slow = qEnvironmentVariableIntValue("LIFTOFF_SLOW");  // the printers come later, as on a real network
+        if (slow) {
+            QJsonObject answers = found["answers"].toObject();
+            QTimer::singleShot(slow, this, [this, late = answers.take("printers").toArray()] { foundPrinters(late); });
+            found["answers"] = answers;
+        } else {
+            m_searching = false;
+        }
+        done(found);
         return;
     }
     QThreadPool::globalInstance()->start([this, done] {
@@ -177,14 +186,19 @@ void Liftoff::look()
     });
     QThreadPool::globalInstance()->start([this] {
         const QJsonArray found = Computer::printersHere();
-        QMetaObject::invokeMethod(this, [this, found] {
-            m_printers = found;
-            if (!m_looking && !found.isEmpty()) {
-                m_answers["printers"] = found;
-                emit changed();
-            }
-        });
+        QMetaObject::invokeMethod(this, [this, found] { foundPrinters(found); });
     });
+}
+
+void Liftoff::foundPrinters(const QJsonArray &found)
+{
+    m_printers = found;
+    m_searching = false;
+    if (!m_looking && !found.isEmpty())
+        m_answers["printers"] = found;
+    emit changed();
+    if (std::exchange(m_prepared, false))
+        prepared();
 }
 
 void Liftoff::take(const QString &key, bool on)
@@ -642,15 +656,23 @@ void Liftoff::start(const QUrl &target)
             }
             m_answers["wifi"] = networks;
             emit changed();
-            if (channels.contains(m_image)) {
-                m_waiting = true;
-                go("downloading", qMax(0.0, m_fetched));
-                fetch(m_image);  // unless it is on its way already
-            }
-            else
-                withImage(m_image);
+            // Who was quicker than the search for printers does not lose them.
+            m_prepared = m_searching && !m_plain && !m_off.contains("printers");
+            if (!m_prepared)
+                prepared();
         });
     });
+}
+
+void Liftoff::prepared()
+{
+    if (channels.contains(m_image)) {
+        m_waiting = true;
+        go("downloading", qMax(0.0, m_fetched));
+        fetch(m_image);  // unless it is on its way already
+    } else {
+        withImage(m_image);
+    }
 }
 
 void Liftoff::fetch(const QString &channel)
@@ -855,6 +877,8 @@ void Liftoff::skipCheck()
 void Liftoff::cancel()
 {
     m_cancelled = true;
+    if (std::exchange(m_prepared, false))
+        return fail("cancelled");
     if (m_waiting)
         stopFetch();
     if (m_writer)

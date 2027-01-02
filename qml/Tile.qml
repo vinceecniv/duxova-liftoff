@@ -5,6 +5,10 @@ Rectangle {
     id: root
     property var what
     property bool on: true
+    property real arrived: 1  // from 0 to 1
+    opacity: arrived
+    scale: 0.92 + 0.08 * arrived
+    transform: Translate { y: 20 * (1 - root.arrived) }
     readonly property bool low: height < 108
     readonly property bool slim: low && width < 230  // three beside each other
     readonly property int side: slim ? 36 : low ? Math.min(44, height - 12) : height < 117 ? 40 : 44  // of the picture
@@ -25,7 +29,7 @@ Rectangle {
     Symbol {
         anchors { right: parent.right; rightMargin: root.slim ? 12 : 16 }
         id: mark
-        visible: !root.what.stuck  // nothing to choose
+        visible: !root.what.stuck && !root.what.busy  // nothing to choose
         y: root.low ? (root.height - height) / 2 : 18
         icon: root.on ? "check_circle" : "circle"
         filled: root.on
@@ -40,10 +44,11 @@ Rectangle {
         Words { width: parent.width; text: root.what.text; weight: 600; color: root.on ? Look.tintInk : Look.text; elide: Text.ElideRight; wrapMode: Text.NoWrap }
         Words { width: parent.width; text: root.on || root.what.stuck ? root.what.value : Look.without(root.what.key); font.pixelSize: 13; color: Look.soft; elide: Text.ElideRight; wrapMode: Text.NoWrap }
     }
-    Tap { label: root.what.text + ": " + root.what.value; Accessible.role: Accessible.CheckBox; Accessible.checked: root.on; onPressedOn: root.toggled(!root.on) }
+    Ring { visible: !!root.what.busy; anchors.centerIn: mark; width: 24; line: 3; swing: 0 }
+    Tap { visible: !root.what.busy; label: root.what.text + ": " + root.what.value; Accessible.role: Accessible.CheckBox; Accessible.checked: root.on; onPressedOn: root.toggled(!root.on) }
     Item {
         id: info
-        visible: !!root.what.more
+        visible: !!root.what.more && !root.what.busy
         width: root.slim ? 28 : 36; height: width
         anchors { right: mark.left; rightMargin: root.what.stuck ? -30 : root.slim ? 0 : 2; verticalCenter: mark.verticalCenter }
         Symbol { anchors.centerIn: parent; icon: "info"; color: root.on ? Look.tintInk : Look.soft; font.pixelSize: 22 }

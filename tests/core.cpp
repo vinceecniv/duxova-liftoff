@@ -411,6 +411,40 @@ private slots:
         QTRY_COMPARE(l.property("problem").toString(), "same");
         QCOMPARE(bytes(iso), before);
     }
+    void waitsForPrinters()
+    {
+        const QString target = dir.filePath("quick.iso");
+        image(dir.filePath("iso"));
+        computer({{"printers", QJsonArray{QJsonObject{{"name", "A"}, {"uri", "ipp://a/"}, {"state", "ready"}, {"take", true}}}}});
+        qputenv("LIFTOFF_SLOW", "500");
+        {
+            Liftoff l;
+            l.choose("image");
+            l.start(QUrl::fromLocalFile(target));
+            QTest::qWait(200);
+            QCOMPARE(l.property("state").toString(), "preparing");
+            QTRY_COMPARE(l.property("state").toString(), "done");
+            QVERIFY(bytes(target).contains("ipp://a/"));
+        }
+        {
+            Liftoff l;  // nobody has to wait for it to stop
+            l.choose("image");
+            l.start(QUrl::fromLocalFile(target));
+            QTest::qWait(200);
+            l.cancel();
+            QCOMPARE(l.property("state").toString(), "home");
+            QTest::qWait(500);
+            QCOMPARE(l.property("state").toString(), "home");
+        }
+        {
+            Liftoff l;  // nor for what stays behind
+            l.choose("image");
+            l.take("printers", false);
+            l.start(QUrl::fromLocalFile(target));
+            QTRY_COMPARE_WITH_TIMEOUT(l.property("state").toString(), "done", 450);
+        }
+        qunsetenv("LIFTOFF_SLOW");
+    }
     void writesStick()
     {
         image(dir.filePath("iso"));

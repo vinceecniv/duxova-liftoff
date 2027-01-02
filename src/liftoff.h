@@ -31,6 +31,7 @@ class Liftoff : public QObject
     Q_PROPERTY(QString name READ name CONSTANT)
     Q_PROPERTY(QString theme READ theme CONSTANT)                     // only for the pictures
     Q_PROPERTY(bool looking MEMBER m_looking NOTIFY changed)
+    Q_PROPERTY(bool searching MEMBER m_searching NOTIFY changed)      // for printers, which takes longer than the rest
     Q_PROPERTY(QVariantMap facts READ facts NOTIFY changed)
     Q_PROPERTY(QVariantMap answers READ answers NOTIFY changed)
     Q_PROPERTY(QVariantMap files READ files NOTIFY changed)
@@ -129,6 +130,8 @@ private:
     void findUpdate(const QJsonObject &newest);
     bool useUpdate();
     static QString self();
+    void foundPrinters(const QJsonArray &found);
+    void prepared();
     void go(const QString &state, double part = -1);
     void fail(const QString &code);
     void dropDownload();
@@ -139,6 +142,7 @@ private:
     QString engine() const;
     QString starter() const;
 
+    bool m_searching = false, m_prepared = false;  // prepared: the drive is made as soon as the printers are known
     bool m_looking = true, m_canRestart = false, m_canStart = false, m_plain = false;
     QString m_version = LIFTOFF_VERSION;
     QString m_mode = "simple";

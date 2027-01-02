@@ -34,11 +34,17 @@ Item {
     // In the last row of the others where that has a place left, or else below them.
     readonly property var printer: {
         const all = a.printers ?? [], along = all.filter(p => p.take && !Look.byHand(p)), self = all.filter(Look.byHand), names = list => list.map(p => p.name).join(", ")
-        return { key: "printers", icon: "print", text: T.t("printers"), more: T.t("printers"), stuck: all.length > 0 && self.length === all.length,
-            value: along.length ? names(along) : self.length ? T.t("printers_by_hand", names(self)) : "" }
+        return { key: "printers", icon: "print", text: T.t("printers"), more: all.length ? T.t("printers") : "", stuck: all.length > 0 && self.length === all.length,
+            value: along.length ? names(along) : self.length ? T.t("printers_by_hand", names(self)) : L.searching ? T.t("searching") : "", busy: L.searching }
     }
     readonly property string notice: Look.shellNotice(a)
     signal otherLanguage()
+
+    // The cards come in one after the other, once. Not when they are made: they also change while somebody looks.
+    property real arrival: 0
+    readonly property var nothing: ({ key: "", icon: "", text: "", value: "" })
+    NumberAnimation on arrival { from: 0; to: 24; duration: 24 * 55; running: !L.looking }
+    function arrived(index) { const t = Math.max(0, Math.min(1, (arrival - index) / 6)); return 1 - Math.pow(1 - t, 3) }
 
     property alias how: how
     property alias printers: printers
@@ -92,7 +98,8 @@ Item {
             height: facts.height + 32
             radius: 22
             color: Look.dark ? "#cc1d1b20" : "#d9ffffff"
-            visible: !L.looking
+            opacity: L.looking ? 0 : 1
+            Behavior on opacity { NumberAnimation { duration: Look.calm } }
             Column {
                 id: facts
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16; leftMargin: 20 }
@@ -147,10 +154,12 @@ Item {
                 }
             }
         }
+        // In the space that is there anyway, so nothing moves.
+        Busy { anchors { left: parent.left; right: parent.right; top: head.bottom; topMargin: 7 } on: !L.plain && (L.looking || L.searching) }
         Grid {
             id: grid
             visible: !L.plain
-            anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: wide.visible ? wide.top : parent.bottom; topMargin: 16; bottomMargin: wide.visible ? 12 : 0 }
+            anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: wide.visible ? wide.top : parent.bottom; topMargin: 22; bottomMargin: wide.visible ? 12 : 0 }
             spacing: 12
             // A large window gets more of them beside each other, not wider ones, and the last row as full as it can be.
             readonly property int most: Math.floor((width + 12) / 282)
@@ -171,12 +180,12 @@ Item {
                 return best
             }
             readonly property int rows_: Math.max(3, Math.ceil(all.length / columns))
-            opacity: L.looking ? 0 : 1
-            Behavior on opacity { NumberAnimation { duration: Look.calm } }
             Repeater {
-                model: grid.all
+                model: grid.all.length
                 Tile {
-                    required property var modelData
+                    required property int index
+                    readonly property var modelData: grid.all[index] ?? root.nothing
+                    arrived: root.arrived(index)
                     width: Math.min(400, (grid.width - (grid.columns - 1) * 12) / grid.columns)
                     height: Math.min(168, (grid.height - (grid.rows_ - 1) * 12) / grid.rows_)
                     what: modelData
@@ -191,11 +200,12 @@ Item {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             height: 64; spacing: 12
             visible: !L.plain && grid.below.length > 0
-            opacity: grid.opacity
             Repeater {
-                model: grid.below
+                model: grid.below.length
                 Tile {
-                    required property var modelData
+                    required property int index
+                    readonly property var modelData: grid.below[index] ?? root.nothing
+                    arrived: root.arrived(grid.all.length + index)
                     width: (wide.width - (grid.below.length - 1) * 12) / grid.below.length; height: 64
                     what: modelData
                     on: !modelData.stuck && !L.off.includes(modelData.key)
