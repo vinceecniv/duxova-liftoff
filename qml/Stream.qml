@@ -57,6 +57,9 @@ Item {
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
         width: root.file ? 128 : 154; height: root.file ? 136 : 96; radius: 26
         color: Look.dark ? "#6a53a6" : "#cdbcec"
+        // Paler while it is checked, so that what has been checked stands out.
+        property color ink: !root.checking ? Look.primary : Look.dark ? "#9a82cf" : "#9c87cf"
+        Behavior on ink { ColorAnimation { duration: 2 * Look.calm } }
         readonly property real level: root.written > 0.995 ? height - 12 : 7 + root.written * (height - 19)  // how high it stands
         // Three waves through each other, each with its own length, speed and direction. All come around with the tide.
         function wave(x: real): real {
@@ -92,7 +95,7 @@ Item {
         Shape {
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
-            ShapePath { strokeWidth: -1; fillColor: Look.primary; PathSvg { path: body.poured() } }
+            ShapePath { strokeWidth: -1; fillColor: body.ink; PathSvg { path: body.poured() } }
             ShapePath { strokeWidth: -1; fillColor: Look.dark ? "#f6edff" : "#3b2376"; PathSvg { path: body.read() } }
         }
         // What is on it, twice: in the ink for the empty part, and in that for the full part as far as it is filled.
