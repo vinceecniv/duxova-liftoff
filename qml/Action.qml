@@ -15,6 +15,7 @@ Rectangle {
     radius: tap.pressed ? 14 : height / 2
     color: ({ main: Look.primary, danger: Look.error, tint: Look.tint, card: Look.surface, plain: "transparent" })[kind]
     opacity: enabled ? 1 : 0.4
+    Behavior on opacity { NumberAnimation { duration: Look.quick } }
     Behavior on radius { NumberAnimation { duration: Look.quick; easing.type: Easing.OutCubic } }
 
     Row {

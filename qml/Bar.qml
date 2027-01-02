@@ -117,7 +117,11 @@ Rectangle {
         large: true
         icon: "liftoff"
         text: L.drive === "image" ? T.t("make_iso") : T.t("make")
-        enabled: L.drive && L.image && !L.looking
+        // First everything that comes along is known. A large network may have many printers: nobody waits long for those,
+        // and who starts before they are found still gets them.
+        property bool patient: true
+        Timer { interval: 12000; running: true; onTriggered: make.patient = false }
+        enabled: L.drive && L.image && !L.looking && (L.plain || !L.searching || !patient)
         onClicked: root.go()
     }
 }
