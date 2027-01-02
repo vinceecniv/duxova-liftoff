@@ -57,38 +57,43 @@ Item {
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
         width: root.file ? 128 : 164; height: root.file ? 136 : 96; radius: 26
         color: Look.dark ? "#6a53a6" : "#cdbcec"
+        readonly property real level: root.written > 0.995 ? height - 12 : 7 + root.written * (height - 19)  // how high it stands
         // Three waves through each other, each with its own length, speed and direction. All come around with the tide.
-        function wave(y: real): real {
+        function wave(x: real): real {
             const t = root.tide * 2 * Math.PI
-            return (0.5 * Math.sin(y / 10 + 9 * t) + 0.3 * Math.sin(y / 5.5 - 7 * t + 1) + 0.4 * Math.sin(y / 21 + 4 * t + 2)) * (0.8 + 0.3 * Math.sin(3 * t))
+            return (0.5 * Math.sin(x / 15 + 9 * t) + 0.3 * Math.sin(x / 8 - 7 * t + 1) + 0.4 * Math.sin(x / 32 + 4 * t + 2)) * (0.8 + 0.3 * Math.sin(3 * t))
         }
-        // From the left to a waving edge, inside the round corners: row by row, because there are no masks.
-        function fill(part: real, swing: real): string {
-            const w = width - 12, h = height - 12, r = radius - 6, left = [], right = []
-            if (part <= 0) return "M0 0"
-            const edge = part > 0.995 ? w : 8 + part * (w - 8)
-            // Calm at both ends, so there is always something between the side and the edge.
-            const high = swing * Math.min(1, edge / 32, (w - edge) / 24)
-            const row = y => {
-                const d = Math.max(r - y, y - (h - r), 0), cut = r - Math.sqrt(Math.max(0, r * r - d * d))
-                return [cut, Math.min(w - cut, edge + high * wave(y))]
+        // Inside the round corners, column by column, because there are no masks: everything below a height, from the left to a place.
+        function inside(to: real, height_: var): string {
+            const w = width - 12, h = height - 12, r = radius - 6, above = [], below = []
+            const column = x => {
+                const d = Math.max(r - x, x - (w - r), 0), cut = r - Math.sqrt(Math.max(0, r * r - d * d))
+                return [Math.max(cut, h - height_(x)), h - cut]
             }
-            // One piece, as far from the middle as it has a width. A shape without one is drawn as a loose line.
-            let top = h / 2, bottom = h / 2
-            while (top > 0) { const [from, to] = row(top - 1); if (to - from < 0.7) break; top-- }
-            while (bottom < h) { const [from, to] = row(bottom + 1); if (to - from < 0.7) break; bottom++ }
-            for (let y = top; ; y = Math.min(bottom, y + 2)) {
-                const [from, to] = row(y)
-                left.push((from + 6).toFixed(1) + " " + (y + 6)); right.push((to + 6).toFixed(1) + " " + (y + 6))
-                if (y >= bottom) break
+            // One piece, as far from its middle as it has a height. A shape without one is drawn as a loose line.
+            let left = to / 2, right = to / 2
+            while (left > 0) { const x = Math.max(0, left - 1), [a, b] = column(x); if (b - a < 0.7) break; left = x }
+            while (right < to) { const x = Math.min(to, right + 1), [a, b] = column(x); if (b - a < 0.7) break; right = x }
+            for (let x = left; ; x = Math.min(right, x + (x < r || x > w - r - 2 ? 1 : 3))) {
+                const [a, b] = column(x)
+                above.push((x + 6).toFixed(1) + " " + (a + 6).toFixed(1)); below.push((x + 6).toFixed(1) + " " + (b + 6).toFixed(1))
+                if (x >= right) break
             }
-            return "M" + left.join("L") + "L" + right.reverse().join("L") + "Z"
+            return above.length > 1 ? "M" + above.join("L") + "L" + below.reverse().join("L") + "Z" : "M0 0"
         }
+        // Data is poured in, and stands level. Calm at the bottom and the top.
+        function poured(): string {
+            if (root.written <= 0) return "M0 0"
+            const high = 6 * Math.min(1, level / 26, (height - 12 - level) / 14)
+            return inside(width - 12, x => level + high * wave(x))
+        }
+        // It is read as a line of text: a straight edge, in the middle of the glass.
+        function read(): string { return root.checked > 0.002 ? inside((width - 12) * root.checked, () => height) : "M0 0" }
         Shape {
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
-            ShapePath { strokeWidth: -1; fillColor: Look.primary; PathSvg { path: body.fill(root.written, 7) } }
-            ShapePath { strokeWidth: -1; fillColor: Look.dark ? "#f6edff" : "#3b2376"; PathSvg { path: body.fill(root.checked, 5) } }
+            ShapePath { strokeWidth: -1; fillColor: Look.primary; PathSvg { path: body.poured() } }
+            ShapePath { strokeWidth: -1; fillColor: Look.dark ? "#f6edff" : "#3b2376"; PathSvg { path: body.read() } }
         }
         // What is on it, twice: in the ink for the empty part, and in that for the full part as far as it is filled.
         component Mark: Item {
@@ -98,7 +103,7 @@ Item {
             Words { visible: root.file; anchors.centerIn: parent; text: "ISO"; weight: 750; font.pixelSize: 32; color: parent.ink }
         }
         Mark { ink: Look.primary; visible: !root.over }
-        Item { clip: true; visible: !root.over; width: 14 + (body.width - 20) * root.written; height: parent.height; Mark { ink: Look.primaryInk } }
+        Item { id: full; clip: true; visible: !root.over; y: 6 + body.height - 12 - body.level; width: parent.width; height: parent.height - y; Mark { y: -full.y; ink: Look.primaryInk } }
         Symbol {
             anchors.centerIn: parent
             icon: "check"; font.pixelSize: 64; font.weight: 700
