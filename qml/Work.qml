@@ -160,7 +160,7 @@ Rectangle {
                             Rectangle {
                                 width: parent.width; height: Math.max(press.height, menu.height) + 24 + 12 * box.air; radius: 18; color: Look.card
                                 visible: step.index === 1; clip: true  // the finger comes from below
-                                KeyPress { id: press; x: 16; anchors.verticalCenter: parent.verticalCenter; running: root.done && root.Window.active; keys: root.key ? [root.key] : ["F12", "F11", "F9", "Esc"] }
+                                KeyPress { id: press; x: 16; anchors.verticalCenter: parent.verticalCenter; running: root.done; keys: root.key ? [root.key] : ["F12", "F11", "F9", "Esc"] }
                                 Column {
                                     id: menu
                                     anchors { left: press.right; leftMargin: 14; right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
