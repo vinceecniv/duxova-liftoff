@@ -886,7 +886,7 @@ void Liftoff::writeImage(const QString &image)
         QMetaObject::invokeMethod(this, [this, code, target] {
             if (!code.isEmpty())
                 return fail(code);
-            m_result = target;
+            m_result = QDir::toNativeSeparators(target);
             count("made");
             go("done", 1);
         });

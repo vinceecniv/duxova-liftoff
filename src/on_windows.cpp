@@ -3,6 +3,9 @@
 #include <QOperatingSystemVersion>
 #include <QRegularExpression>
 #include <QCoreApplication>
+#include <QScreen>
+#include <QWindow>
+#include <algorithm>
 #include <QtEndian>
 #include <cstdio>
 #include <fcntl.h>
@@ -19,6 +22,8 @@
 #include <shellapi.h>
 #include <winioctl.h>
 #include <winnetwk.h>
+
+static constexpr QSize smallest(940, 660);  // as in Main.qml
 
 static int fail(const char *why)
 {
@@ -365,8 +370,23 @@ struct Frame : QAbstractNativeEventFilter {
 
 bool Windows::roundCorners() { return QOperatingSystemVersion::current() >= QOperatingSystemVersion::Windows11; }
 
+// A laptop of 1920x1080 at 175% has room for 1097x569 and not for our smallest window.
+void Windows::fit()
+{
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);  // as Qt does later, or the numbers are not those of the screen
+    RECT room;
+    if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &room, 0) || qEnvironmentVariableIsSet("QT_SCALE_FACTOR"))
+        return;
+    const double scale = GetDpiForSystem() / 96.0, part = std::min((room.right - room.left) / scale / smallest.width(), (room.bottom - room.top) / scale / smallest.height());
+    if (part < 1)
+        qputenv("QT_SCALE_FACTOR", QByteArray::number(std::max(part, 0.5), 'f', 3));
+}
+
 void Windows::frame(QWindow *window)
 {
+    const QRect room = window->screen()->availableGeometry();
+    window->resize(window->size().boundedTo(room.size()));
+    window->setPosition(room.center() - QRect({}, window->size()).center());
     static Frame filter;
     filter.window = reinterpret_cast<HWND>(window->winId());
     QCoreApplication::instance()->installNativeEventFilter(&filter);

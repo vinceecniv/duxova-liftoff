@@ -12,6 +12,7 @@ namespace Windows {
 //   --pipe NAME ARGUMENTS            the other side of that
 std::optional<int> task(int argc, char **argv, int (*engine)(int argc, char **argv));
 // The title bar is ours, but Windows still knows it as a window: with a shadow, round corners, and a place at the edge of the screen.
+void fit();  // before the application: makes everything smaller when the screen has no room for it
 void frame(QWindow *window);
 bool roundCorners();  // Windows 11, which draws an edge itself
 bool uefi();

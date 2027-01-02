@@ -202,6 +202,12 @@ Rectangle {
                         Words { id: letters; anchors.centerIn: parent; text: (L.code.match(/.{4}/g) ?? []).join("-"); font.family: "Liftoff Code"; weight: 700; font.pixelSize: L.code.length > 8 ? 18 : 23; font.letterSpacing: 1; wrapMode: Text.NoWrap }
                     }
                 }
+                // This screen is gone once the computer restarts.
+                Item {
+                    width: parent.width; height: Math.max(24, photo.height)
+                    Symbol { id: camera; x: 14; anchors.verticalCenter: parent.verticalCenter; icon: "photo_camera"; filled: true; font.pixelSize: 24; color: Look.primary }
+                    Words { id: photo; anchors { left: camera.right; leftMargin: 12; right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } font.pixelSize: 14; textFormat: Text.StyledText; text: T.t(L.code ? "photo_code" : "photo_key") }
+                }
                 Rectangle {
                     width: parent.width; height: Math.max(24, care.height) + 24 + 12 * box.air; radius: 18; color: Look.pink
                     Symbol { id: sign; x: 14; anchors.verticalCenter: parent.verticalCenter; icon: "warning"; filled: true; font.pixelSize: 24; color: care.color }

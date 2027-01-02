@@ -17,6 +17,7 @@ int main(int argc, char *argv[])
 #ifdef Q_OS_WIN
     if (const auto code = Windows::task(argc, argv, liftoffEngine))
         return *code;
+    Windows::fit();
 #endif
     // Qt registers twice with the desktop portal and complains about the second time.
     QLoggingCategory::setFilterRules("qt.qpa.services.warning=false");
